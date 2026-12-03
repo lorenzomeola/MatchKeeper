@@ -12,7 +12,9 @@ export type SupportTemplate = {
     | "urgent_match"
     | "inactive"
     | "community_thanks"
-    | "no_applications";
+    | "no_applications"
+    | "spam_check"
+    | "player_welcome";
   label: string;
   stage: "review" | "approved" | "player";
   body: string;
@@ -35,7 +37,7 @@ export const SUPPORT_TEMPLATES: readonly SupportTemplate[] = [
     id: "welcome",
     label: "Welcome",
     stage: "approved",
-    body: "Welcome aboard, {name}! Your profile is approved and you can now apply to matches. New matches are posted regularly, so keep an eye on {browseLink}. If you ever have a question, write to us here.",
+    body: "Welcome aboard, {name}! Your profile is approved and you can now apply to matches. New matches are posted regularly, so keep an eye on {browseLink}. One important thing: we email you about bookings, reminders and messages, so please check your inbox, and if nothing from MatchKeeper arrives, look in your spam or junk folder and mark it as \"not spam\" so you don't miss a booking. If you ever have a question, write to us here.",
   },
   {
     id: "open_matches",
@@ -54,6 +56,18 @@ export const SUPPORT_TEMPLATES: readonly SupportTemplate[] = [
     label: "Haven't seen you",
     stage: "approved",
     body: "Hi {name}, we haven't seen you apply for a while. Is there anything that's stopping you, like the area, the times or the rate? Tell us and we'll try to help.",
+  },
+  {
+    id: "spam_check",
+    label: "Check your email",
+    stage: "approved",
+    body: "Hi {name}, a quick tip so you don't miss anything: MatchKeeper emails you about bookings, match reminders and messages. Please check your inbox, and if nothing from us arrives, look in your spam or junk folder and mark us as \"not spam\" (or add us to your contacts). Missing one of those emails can mean missing a booking.",
+  },
+  {
+    id: "player_welcome",
+    label: "Welcome",
+    stage: "player",
+    body: "Welcome to MatchKeeper, {name}! You can post your match and keepers nearby will apply. When you pick one, we'll email you the confirmation and reminders, so please check your inbox, and if nothing from MatchKeeper arrives, look in your spam or junk folder and mark us as \"not spam\". If you have a question, write to us here.",
   },
   {
     id: "community_thanks",
