@@ -10,6 +10,7 @@ export type BookingTemplateData = {
   team_played_prompt: { keeperName: string; pitch: string; matchUrl: string; free?: boolean };
   team_played_reminder: { keeperName: string; pitch: string; matchUrl: string; free?: boolean };
   team_autorelease_notice: { keeperName: string; pitch: string; releaseOn: string; matchUrl: string };
+  review_request_team: { keeperName: string; pitch: string; matchUrl: string };
   payment_released_keeper: { teamName: string; pitch: string; amount: string; debt: string | null; paymentsUrl: string };
   booking_cancelled_team: {
     by: "team" | "keeper" | "system";
@@ -139,6 +140,16 @@ export const BOOKING_BUILDERS: { [K in keyof BookingTemplateData]: Builder<K> } 
       "If something went wrong, report it before then.",
     ],
     cta: { label: "Review the match", url: d.matchUrl },
+  }),
+
+  review_request_team: (d) => ({
+    title: `How was ${d.keeperName}?`,
+    subject: `How was ${d.keeperName} at ${d.pitch}?`,
+    paragraphs: [
+      `Thanks for playing at ${d.pitch}.`,
+      `Leave a quick review of ${d.keeperName}. It takes under a minute and helps other teams choose a keeper.`,
+    ],
+    cta: { label: "Leave a review", url: d.matchUrl },
   }),
 
   payment_released_keeper: (d) => ({

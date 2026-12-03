@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { loadBookingContext } from "@/lib/email/booking-context";
-import { defer } from "@/lib/email/booking-emails";
+import { cancelReviewRequest, defer } from "@/lib/email/booking-emails";
 import { notifyNewReview } from "@/lib/email/marketplace-emails";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,6 +51,7 @@ export async function submitReviewAction(
   }
 
   defer(async () => {
+    await cancelReviewRequest(booking.id);
     const ctx = await loadBookingContext(booking.id);
     if (ctx) await notifyNewReview(ctx, rating, text || null);
   });

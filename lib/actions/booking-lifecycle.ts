@@ -9,7 +9,7 @@ import { decideRelease } from "@/lib/payments/release";
 import { moveToReview, releaseBooking } from "@/lib/payments/release-booking";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { defer, notifyCheckedIn, notifyTeamResponded } from "@/lib/email/booking-emails";
+import { defer, notifyCheckedIn, notifyReviewRequest, notifyTeamResponded } from "@/lib/email/booking-emails";
 import { notifyAdminPaymentProblem } from "@/lib/email/admin-emails";
 
 export type LifecycleState = { error: string | null; done?: boolean; message?: string };
@@ -125,7 +125,10 @@ export async function confirmMatchPlayedAction(bookingId: string): Promise<Lifec
   await admin
     .from("booking_events")
     .insert({ booking_id: bookingId, type: "team_confirmed", actor_id: loaded.user.id });
-  defer(() => notifyTeamResponded(bookingId));
+  defer(async () => {
+    await notifyTeamResponded(bookingId);
+    await notifyReviewRequest(bookingId);
+  });
 
   // Si la Transfer falla, la respuesta queda guardada y el cron lo reintenta.
   try {

@@ -8,7 +8,7 @@ import { loadBookingContext, type BookingCtx } from "./booking-context";
 import { cancelEmails, queueEmail } from "./outbox";
 import { notifyAdminBookingReview, notifyAdminKeeperStanding } from "./admin-emails";
 import { notifyApplicationsClosed, notifyNotSelected, notifyReopened } from "./marketplace-emails";
-import { bookingSchedule } from "./schedule";
+import { bookingSchedule, reviewRequestAt } from "./schedule";
 
 const key = (bookingId: string, name: string) => `booking:${bookingId}:${name}`;
 
@@ -123,6 +123,31 @@ export async function notifyKeeperPhoto(bookingId: string) {
 /** El portero ya hizo el check-in: los recordatorios de check-in que quedaban sobran. */
 export async function notifyCheckedIn(bookingId: string) {
   await cancelPending(key(bookingId, "keeper_checkin_"));
+}
+
+/** El equipo confirmó que se jugó: se le pide la reseña, solo si el portero hizo check-in y aún no hay reseña. */
+export async function notifyReviewRequest(bookingId: string) {
+  const c = await loadBookingContext(bookingId);
+  if (!c || c.status === "cancelled" || !c.team.email) return;
+  const admin = createAdminClient();
+  const [{ data: booking }, { count }] = await Promise.all([
+    admin.from("bookings").select("keeper_checked_in_at").eq("id", bookingId).maybeSingle(),
+    admin.from("reviews").select("id", { count: "exact", head: true }).eq("booking_id", bookingId),
+  ]);
+  if (!booking?.keeper_checked_in_at || (count ?? 0) > 0) return;
+  await queueEmail({
+    template: "review_request_team",
+    toEmail: c.team.email,
+    toUserId: c.team.id,
+    dedupe: key(c.id, "review_request_team"),
+    sendAfter: reviewRequestAt(c.endsAt, new Date()),
+    data: { keeperName: c.keeper.name, pitch: c.pitch, matchUrl: c.matchUrl },
+  });
+}
+
+/** Ya dejó la reseña: el correo que la pide sobra. */
+export async function cancelReviewRequest(bookingId: string) {
+  await cancelPending(key(bookingId, "review_request_team"));
 }
 
 /** El equipo ya respondió (confirmó o reportó): los avisos de "¿jugó?" y de liberación sobran. */

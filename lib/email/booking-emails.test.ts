@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bookingSchedule } from "./schedule.ts";
+import { bookingSchedule, reviewRequestAt } from "./schedule.ts";
 import type { BookingTemplateData } from "./booking-templates.ts";
 import { renderEmail } from "./templates.ts";
 
@@ -17,6 +17,7 @@ const SAMPLES: BookingTemplateData = {
   team_played_prompt: { ...base, keeperName: "Sam" },
   team_played_reminder: { ...base, keeperName: "Sam" },
   team_autorelease_notice: { ...base, keeperName: "Sam", releaseOn: "13 Oct 2026" },
+  review_request_team: { ...base, keeperName: "Sam" },
   payment_released_keeper: { teamName: "Sunday FC", pitch: base.pitch, amount: "£30.00", debt: null, paymentsUrl: url },
   booking_cancelled_team: { ...base, by: "team", keeperName: "Sam", refund: "£17.25", keeperGets: "£15.00" },
   booking_cancelled_keeper: { ...base, by: "team", teamName: "Sunday FC", share: "£15.00" },
@@ -84,6 +85,7 @@ test("beta sin pagos: ningun email de reserva habla de pago, comision ni reembol
     renderEmail("booking_confirmed_keeper", { ...SAMPLES.booking_confirmed_keeper, ...free }, ctx),
     renderEmail("team_played_prompt", { ...SAMPLES.team_played_prompt, ...free }, ctx),
     renderEmail("team_played_reminder", { ...SAMPLES.team_played_reminder, ...free }, ctx),
+    renderEmail("review_request_team", SAMPLES.review_request_team, ctx),
     renderEmail("booking_cancelled_team", { ...SAMPLES.booking_cancelled_team, refund: null, keeperGets: null, ...free }, ctx),
     renderEmail("booking_cancelled_keeper", { ...SAMPLES.booking_cancelled_keeper, share: null, ...free }, ctx),
     renderEmail("booking_review_team", { ...SAMPLES.booking_review_team, ...free }, ctx),
@@ -114,6 +116,12 @@ test("avisos programados: partido dentro de 5 dias, con liberacion automatica", 
   assert.equal(r[2].sendAfter.getTime(), at(121).getTime());
   assert.equal(r[3].sendAfter.getTime(), at(145).getTime());
   assert.equal(r[4].sendAfter.getTime(), at(169).getTime());
+});
+
+test("la reseña se pide una hora después del final, o después de la confirmación si fue más tarde", () => {
+  assert.equal(reviewRequestAt(at(-3), at(-4)).getTime(), at(-2).getTime());
+  assert.equal(reviewRequestAt(at(-3), at(-2)).getTime(), at(-1).getTime());
+  assert.equal(reviewRequestAt(at(1), at(-1)).getTime(), at(2).getTime());
 });
 
 test("avisos programados: reserva de ultima hora omite los que ya no tienen sentido", () => {
