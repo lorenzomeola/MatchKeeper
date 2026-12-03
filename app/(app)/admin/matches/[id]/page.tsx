@@ -122,7 +122,12 @@ function ApplicationCard({
           <span className="mb-0.5 block font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted">Application message</span>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{a.message?.trim() || "No message."}</p>
         </div>
-        {a.keeper.bio && <p className="line-clamp-3 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{a.keeper.bio}</p>}
+        {a.keeper.bio && (
+          <p className="line-clamp-3 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
+            <span className="mb-0.5 block font-mono text-[10px] font-medium uppercase tracking-[0.16em]">Keeper bio</span>
+            {a.keeper.bio}
+          </p>
+        )}
 
         {a.bookings.map((b) => {
           const s = BOOKING[b.status] ?? { label: b.status, tone: "neutral" as const };
