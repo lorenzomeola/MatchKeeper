@@ -10,6 +10,11 @@ export type ScheduledTemplate =
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
+/** La reseña se pide una hora después de que acabe el partido, o una hora después de la confirmación si fue más tarde. */
+export function reviewRequestAt(endsAt: Date, now: Date): Date {
+  return new Date(Math.max(endsAt.getTime(), now.getTime()) + HOUR);
+}
+
 /** Un aviso que saldría casi ya no se programa: el usuario acaba de enterarse por la confirmación. */
 const MIN_LEAD_MS = 5 * MIN;
 
