@@ -5,7 +5,7 @@ type Result =
   | { ok: true; user: User; next: string | null }
   | { ok: false; recovery: boolean; error: AuthError | null };
 
-function internalPath(value: string | null): string | null {
+export function internalPath(value: string | null | undefined): string | null {
   if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
   const base = "https://callback.invalid";
   if (!URL.canParse(value, base)) return null;

@@ -16,7 +16,8 @@ async function toAdmin<K extends AdminTemplate>(template: K, dedupe: string, dat
   await queueEmail({ template, toEmail: to, dedupe, data });
 }
 
-const adminUrl = (path: string) => `${appUrl()}/admin/${path}`;
+// Pasa por /login: con sesión abierta reenvía al destino, y sin ella vuelve a él tras iniciar sesión.
+const adminUrl = (path: string) => `${appUrl()}/login?next=${encodeURIComponent(`/admin/${path}`)}`;
 
 export async function notifyAdminNewKeeper(profileId: string) {
   const { data: p } = await createAdminClient().from("profiles").select("display_name, city, role").eq("id", profileId).maybeSingle();
