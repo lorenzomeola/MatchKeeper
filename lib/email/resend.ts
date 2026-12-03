@@ -12,4 +12,8 @@ export function getResend(): Resend {
 }
 
 // Sin dominio verificado Resend solo acepta este remitente de pruebas.
-export const fromAddress = () => process.env.EMAIL_FROM || "MatchKeeper <onboarding@resend.dev>";
+// EMAIL_FROM es el remitente de los avisos; EMAIL_FROM_ALERTS (opcional) el de los avisos al admin.
+export const fromAddress = (template = "") =>
+  (template.startsWith("admin_") && process.env.EMAIL_FROM_ALERTS?.trim()) ||
+  process.env.EMAIL_FROM ||
+  "MatchKeeper <onboarding@resend.dev>";

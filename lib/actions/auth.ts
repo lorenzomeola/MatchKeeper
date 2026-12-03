@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { internalPath } from "@/lib/auth-email-link";
 import { normalizeInstagram } from "@/lib/instagram";
 import { normalizeUkMobile } from "@/lib/phone";
 import { isAvailableCity, isCategory } from "@/lib/profile";
@@ -123,7 +124,7 @@ export async function loginAction(
   // Sin perfil, las páginas de la app mandan a /signup en bucle (el enlace de confirmación puede no haberlo creado).
   const created = await ensureProfile(supabase, data.user.id, profileInfoFromUser(data.user));
 
-  redirect(created ? "/onboarding" : "/dashboard");
+  redirect(created ? "/onboarding" : (internalPath(String(formData.get("next") ?? "")) ?? "/dashboard"));
 }
 
 export async function requestPasswordResetAction(

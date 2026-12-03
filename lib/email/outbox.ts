@@ -103,12 +103,12 @@ export async function dispatchEmail(id: string): Promise<"sent" | "scheduled" | 
     const { to, subject } = applyRedirect(r.to_email, rendered.subject, process.env.EMAIL_REDIRECT_TO);
     const { data, error } = await getResend().emails.send(
       {
-        from: fromAddress(),
+        from: fromAddress(r.template),
         to,
         subject,
         html: rendered.html,
         text: rendered.text,
-        ...(rendered.replyTo ? { replyTo: rendered.replyTo } : {}),
+        replyTo: rendered.replyTo ?? CONTACT_EMAIL,
         ...(plan.kind === "schedule" ? { scheduledAt: plan.at.toISOString() } : {}),
       },
       { idempotencyKey: r.dedupe_key },

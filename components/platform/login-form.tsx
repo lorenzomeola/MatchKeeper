@@ -7,7 +7,7 @@ import { FormError, PasswordField, SubmitButton, TextField } from "@/components/
 
 const initialState: AuthActionState = { error: null };
 
-export function LoginForm({ notice }: { notice?: string }) {
+export function LoginForm({ notice, next }: { notice?: string; next?: string }) {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
   const message = state.error ?? notice;
 
@@ -21,6 +21,7 @@ export function LoginForm({ notice }: { notice?: string }) {
 
       <form action={formAction} className="mt-8 grid grid-cols-1 gap-5">
         {message && <FormError>{message}</FormError>}
+        {next && <input type="hidden" name="next" value={next} />}
 
         <TextField
           label="Email"
