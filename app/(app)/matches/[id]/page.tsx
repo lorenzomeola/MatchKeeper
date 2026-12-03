@@ -62,9 +62,10 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   const { data: match } = await supabase.from("matches").select("*").eq("id", id).maybeSingle();
   if (!match) notFound();
 
-  const { data: me } = await supabase.from("profiles").select("role, approved, category").eq("id", user.id).maybeSingle();
+  const { data: me } = await supabase.from("profiles").select("role, approved, category, is_admin").eq("id", user.id).maybeSingle();
   const isOwner = match.created_by === user.id;
   const isKeeper = me?.role === "goalkeeper";
+  if (me?.is_admin && !isOwner && !isKeeper) redirect(`/admin/matches/${id}`);
   const otherCategory = !sameCategory(match.category, me?.category);
 
   let paymentsReady = false;

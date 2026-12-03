@@ -63,7 +63,7 @@ export default async function AdminDisputesPage() {
                       {d.startsAt ? ` · ${longDate(d.startsAt)}` : ""}
                     </p>
                     {d.matchId && (
-                      <Link href={`/matches/${d.matchId}`} className="text-xs font-semibold text-accent-strong underline underline-offset-4">
+                      <Link href={`/admin/matches/${d.matchId}`} className="text-xs font-semibold text-accent-strong underline underline-offset-4">
                         Open the match
                       </Link>
                     )}
