@@ -10,7 +10,7 @@ import { SUPPORT_TEMPLATES, fillTemplate, type SupportVars } from "@/lib/support
 
 const template = (id: string) => SUPPORT_TEMPLATES.find((t) => t.id === id)!.body;
 
-type BroadcastTemplate = "open_matches" | "urgent_match" | "inactive" | "community_thanks";
+type BroadcastTemplate = "open_matches" | "urgent_match" | "inactive" | "spam_check" | "community_thanks";
 type Audience = "keeper" | "player";
 
 // "Welcome" no está aquí: se envía solo al aprobar a cada portero.
@@ -18,6 +18,7 @@ const OPTIONS: { id: BroadcastTemplate; audience: Audience; label: string; hint:
   { id: "open_matches", audience: "keeper", label: "Open matches", hint: "Tells them how many matches need a keeper right now, with a link to the map." },
   { id: "urgent_match", audience: "keeper", label: "Urgent match", hint: "Announces one specific match that needs a keeper soon." },
   { id: "inactive", audience: "keeper", label: "Haven't seen you", hint: "Asks keepers who stopped applying what is getting in the way." },
+  { id: "spam_check", audience: "keeper", label: "Check your email", hint: "Reminds keepers to check their inbox and spam folder so they don't miss bookings or reminders." },
   { id: "community_thanks", audience: "player", label: "Thank you", hint: "Thanks players for being part of MatchKeeper and trusting it while it is just starting." },
 ];
 
