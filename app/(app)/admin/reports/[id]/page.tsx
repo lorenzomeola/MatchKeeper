@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApprovalControl, ReportActions } from "@/components/app/admin-controls";
+import { AdminConversation } from "@/components/app/admin-parts";
 import { Section } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/app/status-badge";
 import { ArrowLeftIcon } from "@/components/platform/icons";
 import { loadReportDetail, profileRating } from "@/lib/data/admin";
-import { clockTime, dayLabel } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Report", robots: { index: false } };
 
@@ -42,7 +42,7 @@ export default async function AdminReportPage({ params }: { params: Promise<{ id
             <>
               {" "}
               about the match at{" "}
-              <Link href={`/matches/${match.id}`} className="font-medium text-fg-2 hover:underline">
+              <Link href={`/admin/matches/${match.id}`} className="font-medium text-fg-2 hover:underline">
                 {match.address ?? "an unknown pitch"}
               </Link>
             </>
@@ -69,26 +69,7 @@ export default async function AdminReportPage({ params }: { params: Promise<{ id
       </section>
 
       <Section title="The conversation" className="mt-10">
-        {messages.length === 0 ? (
-          <p className="pl-prose text-[15px]">There are no messages in this conversation.</p>
-        ) : (
-          <ol className="pl-surface grid gap-3 rounded-[var(--r-lg)] p-4 sm:p-5">
-            {messages.map((m, i) => {
-              const prev = messages[i - 1];
-              const newDay = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at);
-              const reportedSender = m.sender_id === r.reported_id;
-              return (
-                <li key={m.id}>
-                  {newDay && <p className="mb-2 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-muted">{dayLabel(m.created_at)}</p>}
-                  <p className="text-xs font-medium text-muted">
-                    <span className={reportedSender ? "text-danger" : "text-fg-2"}>{names.get(m.sender_id)?.name ?? "User"}</span> · {clockTime(m.created_at)}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap break-words rounded-[var(--r-md)] bg-surface px-3.5 py-2.5 text-[15px] leading-snug text-fg">{m.body}</p>
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        <AdminConversation messages={messages} names={names} highlightId={r.reported_id} />
       </Section>
     </>
   );

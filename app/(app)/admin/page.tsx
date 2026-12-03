@@ -134,7 +134,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
                     const s = adminMatchStatus(m.status, m.ends_at, now);
                     return (
                       <li key={m.id} className={s.past ? "opacity-70" : ""}>
-                        <Link href={`/matches/${m.id}`} className="flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors duration-200 hover:bg-surface">
+                        <Link href={`/admin/matches/${m.id}`} className="flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors duration-200 hover:bg-surface">
                           <span className="w-12 shrink-0 text-center leading-none">
                             <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{t.weekday}</span>
                             <span className="pl-display pl-tnum mt-1 block text-lg text-fg">{t.day}</span>

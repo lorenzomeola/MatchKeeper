@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signedCheckInPhotoUrls } from "@/lib/data/checkin-photos";
+import { keeperVideoCounts } from "@/lib/data/keeper-videos";
 import { createClient } from "@/lib/supabase/server";
 import { completeness, profileChecklist, valuesFromRow, type Role } from "@/lib/profile";
 import type { AdminMatchTab } from "@/lib/match-list-status";
@@ -209,6 +210,178 @@ export async function loadAdminMatches(tab: AdminMatchTab, limit = 100) {
     ...rows.flatMap((r) => r.applications.filter((a) => a.status === "accepted").map((a) => a.goalkeeper_id)),
   ]);
   return { rows, names, counts: { upcoming, past, cancelled, all } };
+}
+
+export type AdminApplication = {
+  id: string;
+  status: string;
+  rate: string | number;
+  message: string | null;
+  createdAt: string;
+  keeperId: string;
+  keeper: {
+    name: string;
+    avatarUrl: string | null;
+    city: string | null;
+    bio: string | null;
+    level: string | null;
+    experienceYears: number | null;
+    ageRange: string | null;
+    approved: boolean;
+  };
+  clips: number;
+  messages: number;
+  standing: ReturnType<typeof keeperStanding>;
+  bookings: {
+    id: string;
+    status: string;
+    payment_status: string;
+    rate_pence: number | null;
+    total_pence: number | null;
+    commission_pct: string | number;
+    cancelled_by: string | null;
+    team_response: string | null;
+    team_report_note: string | null;
+    keeper_checked_in_at: string | null;
+    check_in_distance_m: number | null;
+    check_in_lat: number | null;
+    check_in_lng: number | null;
+    photoUrl: string | null;
+    created_at: string;
+  }[];
+};
+
+const APP_ORDER: Record<string, number> = { accepted: 0, pending: 1, rejected: 2, withdrawn: 3 };
+
+/** Partido con todas sus candidaturas, reservas y el número de mensajes de cada chat. Solo lectura. */
+export async function loadAdminMatchDetail(id: string) {
+  const supabase = await createClient();
+  const { data: match } = await supabase.from("matches").select("*").eq("id", id).maybeSingle();
+  if (!match) return null;
+
+  const [{ data: apps }, { data: bks }, { data: team }, names] = await Promise.all([
+    supabase
+      .from("applications")
+      .select(
+        "id, status, rate, message, created_at, goalkeeper_id, profiles:goalkeeper_id(display_name, avatar_url, city, bio, level, experience_years, age_range, approved)",
+      )
+      .eq("match_id", id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("bookings")
+      .select(
+        "id, application_id, status, payment_status, rate_pence, total_pence, commission_pct, cancelled_by, team_response, team_report_note, keeper_checked_in_at, check_in_distance_m, check_in_lat, check_in_lng, check_in_photo_path, created_at",
+      )
+      .eq("match_id", id)
+      .neq("status", "pending_payment")
+      .order("created_at", { ascending: true }),
+    supabase.from("teams").select("name").eq("owner_id", match.created_by).order("created_at", { ascending: true }).limit(1).maybeSingle(),
+    namesOf(supabase, [match.created_by]),
+  ]);
+
+  const rows = (apps ?? []) as unknown as {
+    id: string;
+    status: string;
+    rate: string | number;
+    message: string | null;
+    created_at: string;
+    goalkeeper_id: string;
+    profiles: {
+      display_name: string;
+      avatar_url: string | null;
+      city: string | null;
+      bio: string | null;
+      level: string | null;
+      experience_years: number | null;
+      age_range: string | null;
+      approved: boolean;
+    } | null;
+  }[];
+  const bookings = bks ?? [];
+  const keeperIds = rows.map((r) => r.goalkeeper_id);
+  const appIds = rows.map((r) => r.id);
+
+  const [clipCounts, { data: msgs }, { data: strikes }, photoUrls] = await Promise.all([
+    keeperVideoCounts(keeperIds),
+    appIds.length ? supabase.from("messages").select("application_id").in("application_id", appIds) : Promise.resolve({ data: [] }),
+    keeperIds.length
+      ? supabase.from("strikes").select("goalkeeper_id, kind, created_at, waived_at").in("goalkeeper_id", keeperIds)
+      : Promise.resolve({ data: [] }),
+    signedCheckInPhotoUrls(bookings.map((b) => b.check_in_photo_path)),
+  ]);
+
+  const msgCount = new Map<string, number>();
+  for (const m of (msgs ?? []) as { application_id: string }[]) msgCount.set(m.application_id, (msgCount.get(m.application_id) ?? 0) + 1);
+  const now = new Date();
+
+  const applications: AdminApplication[] = rows
+    .map((a) => ({
+      id: a.id,
+      status: a.status,
+      rate: a.rate,
+      message: a.message,
+      createdAt: a.created_at,
+      keeperId: a.goalkeeper_id,
+      keeper: {
+        name: a.profiles?.display_name ?? "Goalkeeper",
+        avatarUrl: a.profiles?.avatar_url ?? null,
+        city: a.profiles?.city ?? null,
+        bio: a.profiles?.bio ?? null,
+        level: a.profiles?.level ?? null,
+        experienceYears: a.profiles?.experience_years ?? null,
+        ageRange: a.profiles?.age_range ?? null,
+        approved: a.profiles?.approved ?? false,
+      },
+      clips: clipCounts.get(a.goalkeeper_id) ?? 0,
+      messages: msgCount.get(a.id) ?? 0,
+      standing: keeperStanding(
+        ((strikes ?? []) as { goalkeeper_id: string; kind: string | null; created_at: string; waived_at: string | null }[])
+          .filter((s) => s.goalkeeper_id === a.goalkeeper_id)
+          .map((s) => ({ kind: s.kind, createdAt: new Date(s.created_at), waivedAt: s.waived_at ? new Date(s.waived_at) : null })),
+        now,
+      ),
+      bookings: bookings
+        .filter((b) => b.application_id === a.id)
+        .map(({ check_in_photo_path, application_id: _, ...b }) => ({
+          ...b,
+          photoUrl: check_in_photo_path ? (photoUrls.get(check_in_photo_path) ?? null) : null,
+        })),
+    }))
+    .sort((x, y) => (APP_ORDER[x.status] ?? 9) - (APP_ORDER[y.status] ?? 9));
+
+  return {
+    match,
+    poster: { id: match.created_by as string, name: team?.name ?? names.get(match.created_by)?.name ?? "A player" },
+    applications,
+  };
+}
+
+/** Chat de una candidatura para el admin, en solo lectura. */
+export async function loadAdminConversation(applicationId: string) {
+  const supabase = await createClient();
+  const { data: app } = await supabase
+    .from("applications")
+    .select("id, rate, status, goalkeeper_id, match_id, matches(id, address, starts_at, created_by)")
+    .eq("id", applicationId)
+    .maybeSingle();
+  if (!app) return null;
+  const a = app as unknown as {
+    id: string;
+    rate: string | number;
+    status: string;
+    goalkeeper_id: string;
+    match_id: string;
+    matches: { id: string; address: string | null; starts_at: string; created_by: string } | null;
+  };
+  const { data: msgs } = await supabase
+    .from("messages")
+    .select("id, sender_id, body, created_at")
+    .eq("application_id", applicationId)
+    .order("created_at", { ascending: true })
+    .limit(500);
+  const messages = msgs ?? [];
+  const names = await namesOf(supabase, [a.goalkeeper_id, ...(a.matches ? [a.matches.created_by] : []), ...messages.map((m) => m.sender_id)]);
+  return { application: a, messages, names };
 }
 
 export type ReportRow = {

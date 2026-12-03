@@ -69,7 +69,7 @@ export default async function AdminStrikesPage() {
                     <ul className="mt-1 grid gap-0.5">
                       {g.upcoming.map((b) => (
                         <li key={b.id}>
-                          <Link href={`/matches/${b.matchId}`} className="underline underline-offset-4">
+                          <Link href={`/admin/matches/${b.matchId}`} className="underline underline-offset-4">
                             {b.address ?? "Match"} · {longDate(b.startsAt)}
                           </Link>
                         </li>

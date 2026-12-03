@@ -4,7 +4,7 @@ import { ApprovalControl, InfoRequestControl } from "@/components/app/admin-cont
 import { StatusBadge } from "@/components/app/status-badge";
 import { ArrowRightIcon } from "@/components/platform/icons";
 import { profileRating, type AdminProfile, type InfoRequest } from "@/lib/data/admin";
-import { dateTile } from "@/lib/format";
+import { clockTime, dateTile, dayLabel } from "@/lib/format";
 
 export const joined = (iso: string) => {
   const t = dateTile(iso);
@@ -81,6 +81,44 @@ export function KeeperReviewCard({ p, requests = [] }: { p: AdminProfile; reques
         </div>
       </div>
     </article>
+  );
+}
+
+/** Chat de una candidatura en solo lectura. `highlightId` marca en rojo a quien fue denunciado. */
+export function AdminConversation({
+  messages,
+  names,
+  highlightId,
+  rightId,
+}: {
+  messages: { id: string; sender_id: string; body: string; created_at: string }[];
+  names: Map<string, { name: string }>;
+  highlightId?: string;
+  /** Alinea a la derecha los mensajes de este usuario, como en un chat. */
+  rightId?: string;
+}) {
+  if (messages.length === 0) return <p className="pl-prose text-[15px]">There are no messages in this conversation.</p>;
+  return (
+    <ol className="pl-surface grid gap-3 rounded-[var(--r-lg)] p-4 sm:p-5">
+      {messages.map((m, i) => {
+        const prev = messages[i - 1];
+        const newDay = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at);
+        const right = rightId != null && m.sender_id === rightId;
+        return (
+          <li key={m.id} className={right ? "grid justify-items-end" : undefined}>
+            {newDay && <p className="mb-2 justify-self-stretch text-center font-mono text-[11px] uppercase tracking-[0.14em] text-muted">{dayLabel(m.created_at)}</p>}
+            <p className="text-xs font-medium text-muted">
+              <span className={m.sender_id === highlightId ? "text-danger" : "text-fg-2"}>{names.get(m.sender_id)?.name ?? "User"}</span> · {clockTime(m.created_at)}
+            </p>
+            <p
+              className={`mt-1 whitespace-pre-wrap break-words rounded-[var(--r-md)] px-3.5 py-2.5 text-[15px] leading-snug text-fg ${rightId != null ? "max-w-[85%] sm:max-w-[75%]" : ""} ${right ? "bg-accent-soft" : "bg-surface"}`}
+            >
+              {m.body}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

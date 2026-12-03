@@ -41,7 +41,7 @@ export default async function AdminMatchesPage({ searchParams }: { searchParams:
                     <li key={m.id} className={status.past ? "opacity-70" : ""}>
                       <MatchCard
                         match={m}
-                        href={`/matches/${m.id}`}
+                        href={`/admin/matches/${m.id}`}
                         by={names.get(m.created_by)?.name ?? "A player"}
                         footer={
                           <>
