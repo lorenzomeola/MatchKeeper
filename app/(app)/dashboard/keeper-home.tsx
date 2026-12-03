@@ -1,11 +1,11 @@
-import Link from "next/link";
 import { EmptyState } from "@/components/app/empty-state";
 import { NextMatchHero, ProfileNudge, UnreadNotice } from "@/components/app/home-parts";
 import { MatchCard } from "@/components/app/match-card";
+import { LaneRow, MatchBoard, MatchLane } from "@/components/app/match-board";
 import { PageHeader, Section, SectionLink } from "@/components/app/page-header";
 import { PaymentsLink } from "@/components/app/payments-link";
 import { StatCard } from "@/components/app/stat-card";
-import { APPLICATION_STATUS, StatusBadge } from "@/components/app/status-badge";
+import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/platform/button";
 import { MapIcon } from "@/components/platform/icons";
 import { PaymentSetupCard } from "@/components/app/payment-setup-card";
@@ -17,18 +17,21 @@ import { loadMyDebtPence } from "@/lib/data/debts";
 import { loadUnreadCount } from "@/lib/data/messages";
 import { loadPayoutProblem } from "@/lib/data/payments";
 import { loadMyStanding } from "@/lib/data/standing";
-import { dateTile, firstName, money, timeRange } from "@/lib/format";
+import { firstName, money } from "@/lib/format";
 import { getPaymentMode } from "@/lib/payments/mode";
 import type { completeness } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
+
+const LANE_LIMIT = 5;
 
 type Props = {
   userId: string;
   profile: { display_name: string; city: string | null; approved: boolean; category?: string | null };
   rating: ReturnType<typeof completeness>;
+  tips: React.ReactNode;
 };
 
-export async function KeeperHome({ userId, profile, rating }: Props) {
+export async function KeeperHome({ userId, profile, rating, tips }: Props) {
   const supabase = await createClient();
   const payments = (await getPaymentMode()) === "paid";
   const [d, unread, { data: payAccount }, standing, debtPence, payoutProblem] = await Promise.all([
@@ -116,6 +119,60 @@ export async function KeeperHome({ userId, profile, rating }: Props) {
         {payments && profile.approved && <PaymentsLink role="keeper" />}
       </div>
 
+      {/* El tablero aparece cuando hay algo más que el partido de la tarjeta principal. */}
+      {d.booked.length + d.waiting.length > (next ? 1 : 0) && (
+        <Section title="Your games" action={<SectionLink href="/matches">All games</SectionLink>}>
+          <MatchBoard>
+            <MatchLane
+              id="booked"
+              title="Booked"
+              hint="You keep goal in these. The team has your details."
+              tone="accent"
+              count={d.booked.length}
+              empty="No games booked yet. Teams pick from the keepers who apply."
+              more={d.booked.length > LANE_LIMIT ? { href: "/matches?tab=booked", label: `See all ${d.booked.length}` } : undefined}
+            >
+              {d.booked.slice(0, LANE_LIMIT).map((a) => (
+                <LaneRow
+                  key={a.id}
+                  href={`/matches/${a.matches!.id}`}
+                  startsAt={a.matches!.starts_at}
+                  endsAt={a.matches!.ends_at}
+                  address={a.matches!.address}
+                  detail={d.posterLabel(a.matches!.created_by)}
+                  aside={<span className="pl-tnum text-sm font-semibold text-fg-2">{money(a.rate)}</span>}
+                />
+              ))}
+            </MatchLane>
+
+            <MatchLane
+              id="waiting"
+              title="Waiting for a reply"
+              hint="You applied. The team still has to choose."
+              tone="warning"
+              live
+              count={d.waiting.length}
+              empty="No applications waiting. Apply to an open match below."
+              more={d.waiting.length > LANE_LIMIT ? { href: "/matches?tab=open", label: `See all ${d.waiting.length}` } : undefined}
+            >
+              {d.waiting.slice(0, LANE_LIMIT).map((a) => (
+                <LaneRow
+                  key={a.id}
+                  href={`/matches/${a.matches!.id}`}
+                  startsAt={a.matches!.starts_at}
+                  endsAt={a.matches!.ends_at}
+                  address={a.matches!.address}
+                  detail={d.posterLabel(a.matches!.created_by)}
+                  aside={<span className="pl-tnum text-sm text-muted">{money(a.rate)}</span>}
+                />
+              ))}
+            </MatchLane>
+          </MatchBoard>
+        </Section>
+      )}
+
+      {tips}
+
       <Section
         title="Open matches"
         action={<SectionLink href="/map">See on the map</SectionLink>}
@@ -146,41 +203,6 @@ export async function KeeperHome({ userId, profile, rating }: Props) {
           </ul>
         )}
       </Section>
-
-      {d.recent.length > 0 && (
-        <Section
-          title="Your applications"
-          action={<SectionLink href="/matches">All applications</SectionLink>}
-        >
-          <ul className="pl-surface divide-y divide-line overflow-hidden rounded-[var(--r-lg)]">
-            {d.recent.map((a) => {
-              const m = a.matches!;
-              const s = APPLICATION_STATUS[a.status] ?? { label: a.status, tone: "neutral" as const };
-              const t = dateTile(m.starts_at);
-              return (
-                <li key={a.id}>
-                  <Link
-                    href={`/matches/${m.id}`}
-                    className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-200 hover:bg-surface"
-                  >
-                    <span className="w-12 shrink-0 text-center leading-none">
-                      <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{t.weekday}</span>
-                      <span className="pl-display pl-tnum mt-1 block text-lg text-fg">{t.day}</span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-fg">{m.address || "Pitch to be confirmed"}</span>
-                      <span className="block text-[13px] text-muted">
-                        {timeRange(m.starts_at, m.ends_at)} · {money(a.rate)}
-                      </span>
-                    </span>
-                    <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-      )}
     </>
   );
 }

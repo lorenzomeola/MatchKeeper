@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { acceptedCount, pendingCount, splitByKeeper } from "@/lib/home-board";
 import { sameCategory } from "@/lib/profile";
 
 export type MatchRow = {
@@ -62,34 +63,32 @@ export async function loadPlayerHome(userId: string) {
   // Un partido ya pasado con algún portero reservado se jugó, aunque no llegara a llenarse.
   const played = matches.filter((m) => !isUpcoming(m, nowMs) && (m.status !== "open" || acceptedOf(m).length > 0)).length;
 
-  const pendingOf = (m: OwnMatch) => m.applications.filter((a) => a.status === "pending").length;
-  const needsAttention = upcoming.filter((m) => m.status === "open" && pendingOf(m) > 0);
+  const needsAttention = upcoming.filter((m) => m.status === "open" && pendingCount(m) > 0);
   const open = upcoming.filter((m) => m.status === "open");
-  const bookedCount = upcoming.reduce((sum, m) => sum + acceptedOf(m).length, 0);
+  const bookedCount = upcoming.reduce((sum, m) => sum + acceptedCount(m), 0);
 
   const keeperIds = upcoming.flatMap((m) => acceptedOf(m).map((a) => a.goalkeeper_id));
   const keepers = await namesOf(supabase, keeperIds);
+  const keepersOf = (m: OwnMatch) =>
+    acceptedOf(m)
+      .map((a) => keepers.get(a.goalkeeper_id))
+      .filter((k): k is { name: string; avatarUrl: string | null } => !!k);
 
   const next = upcoming[0] ?? null;
-  const nextKeepers = next
-    ? acceptedOf(next)
-        .map((a) => keepers.get(a.goalkeeper_id))
-        .filter((k): k is { name: string; avatarUrl: string | null } => !!k)
-    : [];
 
   return {
     upcoming,
+    lanes: splitByKeeper(upcoming),
     next,
-    nextKeepers,
+    nextKeepers: next ? keepersOf(next) : [],
     nextNeeded: next?.keepers_needed ?? 1,
-    nextPending: next ? pendingOf(next) : 0,
+    nextPending: next ? pendingCount(next) : 0,
     openCount: open.length,
     bookedCount,
-    waitingCount: needsAttention.reduce((sum, m) => sum + pendingOf(m), 0),
+    waitingCount: needsAttention.reduce((sum, m) => sum + pendingCount(m), 0),
     playedCount: played,
     totalPosted: matches.length,
-    needsAttention: needsAttention.map((m) => ({ match: m, pending: pendingOf(m) })),
-    pendingOf,
+    keepersOf,
   };
 }
 
@@ -120,12 +119,14 @@ export async function loadKeeperHome(userId: string, category: string | null = "
   const booked = apps
     .filter((a) => a.status === "accepted" && a.matches && a.matches.status !== "cancelled" && isUpcoming(a.matches, nowMs))
     .sort((a, b) => Date.parse(a.matches!.starts_at) - Date.parse(b.matches!.starts_at));
-  const waiting = apps.filter(
-    (a) => a.status === "pending" && a.matches && a.matches.status === "open" && isUpcoming(a.matches, nowMs),
-  );
+  const waiting = apps
+    .filter((a) => a.status === "pending" && a.matches && a.matches.status === "open" && isUpcoming(a.matches, nowMs))
+    .sort((a, b) => Date.parse(a.matches!.starts_at) - Date.parse(b.matches!.starts_at));
   const available = ((openData ?? []) as MatchRow[]).filter((m) => !appliedIds.has(m.id) && sameCategory(m.category, category));
 
-  const posterIds = [...new Set([...available.slice(0, 6), ...booked.map((b) => b.matches!)].map((m) => m.created_by))];
+  const posterIds = [
+    ...new Set([...available.slice(0, 6), ...booked.map((b) => b.matches!), ...waiting.map((w) => w.matches!)].map((m) => m.created_by)),
+  ];
   const posters = await namesOf(supabase, posterIds);
   const teamNames = new Map<string, string>();
   if (posterIds.length > 0) {
@@ -140,11 +141,12 @@ export async function loadKeeperHome(userId: string, category: string | null = "
 
   return {
     next: booked[0] ?? null,
+    booked,
+    waiting,
     bookedCount: booked.length,
     waitingCount: waiting.length,
     availableCount: available.length,
     available: available.slice(0, 4),
-    recent: apps.filter((a) => a.matches).slice(0, 4),
     posterLabel,
     totalApplied: apps.length,
   };
