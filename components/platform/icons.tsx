@@ -69,6 +69,24 @@ export function BoltIcon({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
+export function MailIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m3.8 6.8 8.2 6 8.2-6" />
+    </svg>
+  );
+}
+
+export function BellIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15Z" />
+      <path d="M10 20.5a2.1 2.1 0 0 0 4 0" />
+    </svg>
+  );
+}
+
 export function PinIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>

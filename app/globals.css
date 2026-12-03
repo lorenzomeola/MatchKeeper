@@ -527,6 +527,14 @@ body {
   min-width: 0;
 }
 
+/* Carril horizontal con snap (carrusel de consejos): sin barra visible; se navega con el dedo, flechas o puntos. */
+.pl-snap-track {
+  scrollbar-width: none;
+}
+.pl-snap-track::-webkit-scrollbar {
+  display: none;
+}
+
 /* Elevación al hover: transform + sombra (ambas compuestas por GPU). */
 .pl-lift {
   transition:

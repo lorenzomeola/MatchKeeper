@@ -1,7 +1,7 @@
 import { Avatar } from "@/components/app/avatar";
 import { EmptyState } from "@/components/app/empty-state";
 import { NextMatchHero, ProfileNudge, UnreadNotice } from "@/components/app/home-parts";
-import { MatchCard } from "@/components/app/match-card";
+import { LaneRow, MatchBoard, MatchLane, SlotPips } from "@/components/app/match-board";
 import { PageHeader, Section, SectionLink } from "@/components/app/page-header";
 import { PaymentsLink } from "@/components/app/payments-link";
 import { StatCard } from "@/components/app/stat-card";
@@ -10,9 +10,12 @@ import { ListIcon } from "@/components/platform/icons";
 import { loadPlayerHome } from "@/lib/data/dashboard";
 import { loadUnreadCount } from "@/lib/data/messages";
 import { firstName } from "@/lib/format";
+import { acceptedCount, pendingCount } from "@/lib/home-board";
 import { getPaymentMode } from "@/lib/payments/mode";
 import { keeperNames } from "@/lib/slots";
 import type { completeness, PlayerKind } from "@/lib/profile";
+
+const LANE_LIMIT = 5;
 
 type Props = {
   userId: string;
@@ -20,14 +23,14 @@ type Props = {
   teamName: string;
   kind: PlayerKind;
   rating: ReturnType<typeof completeness>;
+  tips: React.ReactNode;
 };
 
-export async function PlayerHome({ userId, profile, teamName, kind, rating }: Props) {
+export async function PlayerHome({ userId, profile, teamName, kind, rating, tips }: Props) {
   const [d, unread, mode] = await Promise.all([loadPlayerHome(userId), loadUnreadCount(), getPaymentMode()]);
   const payments = mode === "paid";
   const isTeam = kind === "team";
-  const rest = d.upcoming.filter((m) => m.id !== d.next?.id).slice(0, 4);
-  const needsReply = d.needsAttention.filter(({ match }) => match.id !== d.next?.id);
+  const { needs, booked } = d.lanes;
 
   const nextBooked = d.nextKeepers.length;
   const nextFull = nextBooked >= d.nextNeeded;
@@ -124,58 +127,82 @@ export async function PlayerHome({ userId, profile, teamName, kind, rating }: Pr
         {payments && <PaymentsLink role="team" />}
       </div>
 
-      {needsReply.length > 0 && (
-        <Section title="Needs your reply">
-          <ul className="pl-cards grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {needsReply.slice(0, 4).map(({ match, pending }) => (
-              <li key={match.id}>
-                <MatchCard
-                  match={match}
-                  href={`/matches/${match.id}`}
-                  footer={
-                    <>
-                      <span className="font-medium text-warning">
-                        {pending} {pending === 1 ? "keeper" : "keepers"} applied
-                      </span>
-                      <span className="font-semibold text-accent-strong">Review</span>
-                    </>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
+      {/* Con un solo partido la tarjeta principal ya lo cuenta todo; el tablero aparece cuando hay más que ordenar. */}
+      {d.upcoming.length > 1 && (
+        <Section title="Upcoming matches" action={<SectionLink href="/matches">All matches</SectionLink>}>
+          <MatchBoard>
+            <MatchLane
+              id="needs"
+              title="Needs a keeper"
+              hint="Keepers nearby can see these and apply."
+              tone="success"
+              live
+              count={needs.length}
+              empty="Every upcoming match has its keeper."
+              more={needs.length > LANE_LIMIT ? { href: "/matches?tab=open", label: `See all ${needs.length}` } : undefined}
+            >
+              {needs.slice(0, LANE_LIMIT).map((m) => {
+                const pending = pendingCount(m);
+                const filled = acceptedCount(m);
+                return (
+                  <LaneRow
+                    key={m.id}
+                    href={`/matches/${m.id}`}
+                    startsAt={m.starts_at}
+                    endsAt={m.ends_at}
+                    address={m.address}
+                    detail={
+                      pending > 0 ? (
+                        <span className="font-medium text-warning">
+                          {pending} {pending === 1 ? "keeper" : "keepers"} applied
+                        </span>
+                      ) : filled > 0 ? (
+                        `${filled} of ${m.keepers_needed} booked`
+                      ) : (
+                        "No applications yet"
+                      )
+                    }
+                    aside={<SlotPips filled={filled} total={m.keepers_needed} />}
+                  />
+                );
+              })}
+            </MatchLane>
+
+            <MatchLane
+              id="booked"
+              title={booked.some((m) => m.keepers_needed > 1) ? "Keepers booked" : "Keeper booked"}
+              hint="Confirmed and ready for match day."
+              tone="accent"
+              count={booked.length}
+              empty="No keepers booked yet. Review applications to confirm one."
+              more={booked.length > LANE_LIMIT ? { href: "/matches?tab=booked", label: `See all ${booked.length}` } : undefined}
+            >
+              {booked.slice(0, LANE_LIMIT).map((m) => {
+                const keepers = d.keepersOf(m);
+                return (
+                  <LaneRow
+                    key={m.id}
+                    href={`/matches/${m.id}`}
+                    startsAt={m.starts_at}
+                    endsAt={m.ends_at}
+                    address={m.address}
+                    detail={keepers.length > 0 ? keeperNames(keepers.map((k) => k.name)) : "Keeper booked"}
+                    aside={
+                      keepers[0] ? (
+                        <Avatar name={keepers[0].name} src={keepers[0].avatarUrl} size="sm" />
+                      ) : (
+                        <SlotPips filled={acceptedCount(m)} total={m.keepers_needed} />
+                      )
+                    }
+                  />
+                );
+              })}
+            </MatchLane>
+          </MatchBoard>
         </Section>
       )}
 
-      {rest.length > 0 && (
-        <Section title="Coming up" action={<SectionLink href="/matches">All matches</SectionLink>}>
-          <ul className="pl-cards grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {rest.map((m) => {
-              const booked = m.applications.filter((a) => a.status === "accepted").length;
-              const full = m.status === "assigned";
-              return (
-                <li key={m.id}>
-                  <MatchCard
-                    match={m}
-                    href={`/matches/${m.id}`}
-                    footer={
-                      <span className={full ? "font-medium text-accent-strong" : "font-medium text-success"}>
-                        {full
-                          ? booked > 1
-                            ? "Keepers booked"
-                            : "Keeper booked"
-                          : booked > 0
-                            ? `${booked} of ${m.keepers_needed} keepers booked`
-                            : "Looking for a keeper"}
-                      </span>
-                    }
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-      )}
+      {tips}
     </>
   );
 }

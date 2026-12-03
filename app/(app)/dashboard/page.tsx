@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { HomeTips } from "@/components/app/home-tips";
+import { fromAddress } from "@/lib/email/resend";
 import { createClient } from "@/lib/supabase/server";
 import { completeness, profileChecklist, valuesFromRow } from "@/lib/profile";
 import { getOrCreateProfile, loadMyContact } from "@/lib/profile-ensure";
+import { senderEmail, TIPS_COOKIE, tipsFor } from "@/lib/tips";
 import { KeeperHome } from "./keeper-home";
 import { PlayerHome } from "./player-home";
 
@@ -35,9 +39,19 @@ export default async function DashboardPage() {
   const values = valuesFromRow({ ...profile, ...(await loadMyContact(supabase, user.id)) }, teamName);
   const rating = completeness(profileChecklist(isKeeper ? "goalkeeper" : "player", values));
 
+  const tips = (
+    <HomeTips
+      tips={tipsFor(isKeeper ? "goalkeeper" : "team", {
+        sender: senderEmail(fromAddress()),
+        profileIncomplete: rating.requiredMissing.length > 0 || rating.percent < 100,
+      })}
+      initialHidden={(await cookies()).get(TIPS_COOKIE)?.value === "hidden"}
+    />
+  );
+
   return isKeeper ? (
-    <KeeperHome userId={user.id} profile={profile} rating={rating} />
+    <KeeperHome userId={user.id} profile={profile} rating={rating} tips={tips} />
   ) : (
-    <PlayerHome userId={user.id} profile={profile} teamName={teamName} kind={values.playerKind} rating={rating} />
+    <PlayerHome userId={user.id} profile={profile} teamName={teamName} kind={values.playerKind} rating={rating} tips={tips} />
   );
 }
