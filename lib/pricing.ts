@@ -1,5 +1,8 @@
 // Rangos orientativos de tarifa por portero. No limitan lo que el portero puede pedir.
 
+/** Mínimo en libras para el presupuesto de un partido y para la tarifa de un portero. Sincronizado con db/min-pay.sql. */
+export const MIN_PAY = 15;
+
 export const DURATIONS = [60, 90, 120] as const;
 export type Duration = (typeof DURATIONS)[number];
 

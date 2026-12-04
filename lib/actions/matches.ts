@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { londonLocalToIso } from "@/lib/format";
 import { FORMATS, NOTES_MAX, SURFACES, isLevel } from "@/lib/match-options";
-import { isDuration } from "@/lib/pricing";
+import { isDuration, MIN_PAY } from "@/lib/pricing";
 import { isKeepersNeeded } from "@/lib/slots";
 import { AGE_RANGES, isAgeRange } from "@/lib/profile";
 import { isSamePlace } from "@/lib/match-duplicates";
@@ -109,9 +109,13 @@ function parseMatchForm(formData: FormData): { ok: true; v: ParsedMatch } | { ok
   }
 
   let budget: number | null = null;
-  if (budgetRaw) {
+  if (!budgetRaw) {
+    fe.budget = `Set a budget of at least £${MIN_PAY}.`;
+  } else {
     budget = Number(budgetRaw);
-    if (Number.isNaN(budget) || budget < 0 || budget > 1000) fe.budget = "Enter an amount between £0 and £1,000.";
+    if (Number.isNaN(budget)) fe.budget = `Enter an amount between £${MIN_PAY} and £1,000.`;
+    else if (budget < MIN_PAY) fe.budget = `The minimum budget is £${MIN_PAY}. Keepers are paid for their time.`;
+    else if (budget > 1000) fe.budget = `Enter an amount between £${MIN_PAY} and £1,000.`;
   }
 
   const startsIso = date && startTime ? londonLocalToIso(`${date}T${startTime}`) : null;
