@@ -5,6 +5,7 @@ import { loadMyStanding } from "@/lib/data/standing";
 import { defer } from "@/lib/email/booking-emails";
 import { notifyNewApplication } from "@/lib/email/marketplace-emails";
 import { getPaymentMode } from "@/lib/payments/mode";
+import { MIN_PAY } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/server";
 
 export type ApplicationActionState = { error: string | null; done?: boolean };
@@ -28,6 +29,7 @@ export async function applyToMatchAction(
   const rate = Number(rateRaw);
 
   if (!matchId || !rateRaw || Number.isNaN(rate) || rate <= 0) return { error: "Enter the rate you want for this match." };
+  if (rate < MIN_PAY) return { error: `The minimum rate is £${MIN_PAY}. Keepers are paid for their time.` };
   if (rate > RATE_MAX) return { error: `The rate can't be more than £${RATE_MAX}.` };
   if (message.length > MESSAGE_MAX) return { error: `Keep your message under ${MESSAGE_MAX} characters.` };
 

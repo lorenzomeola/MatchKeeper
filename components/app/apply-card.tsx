@@ -3,10 +3,11 @@
 import { useActionState, useState, useTransition } from "react";
 import { Sheet } from "@/components/app/sheet";
 import { useToast } from "@/components/app/toast";
+import { MinPayInfo } from "@/components/app/min-pay-info";
 import { Field, FormError, SubmitButton } from "@/components/platform/form-fields";
 import { applyToMatchAction, withdrawApplicationAction, type ApplicationActionState } from "@/lib/actions/applications";
 import { money } from "@/lib/format";
-import { durationText, rangeText, rateVsRange, recommendedRange } from "@/lib/pricing";
+import { MIN_PAY, durationText, rangeText, rateVsRange, recommendedRange } from "@/lib/pricing";
 
 const initialState: ApplicationActionState = { error: null };
 
@@ -30,7 +31,8 @@ export function ApplyCard({
   const suggested = money(budget);
   const range = recommendedRange(format, minutes);
   const rateNum = Number(rate);
-  const check = range && rate !== "" && rateNum > 0 ? rateVsRange(rateNum, range) : "within";
+  const belowMin = rate !== "" && rateNum > 0 && rateNum < MIN_PAY;
+  const check = range && rate !== "" && rateNum >= MIN_PAY ? rateVsRange(rateNum, range) : "within";
 
   return (
     <form action={formAction} noValidate className="pl-surface grid gap-5 rounded-[var(--r-xl)] p-5 sm:p-6">
@@ -50,12 +52,13 @@ export function ApplyCard({
         <Field
           label="Your rate (£)"
           htmlFor="apply-rate"
+          aside={<MinPayInfo audience="keeper" />}
           hint={
             range
-              ? `Usual for ${durationText(minutes)}: ${rangeText(range)}.${suggested ? ` The team suggested ${suggested}.` : ""} Your rate is up to you.`
+              ? `Minimum £${MIN_PAY}. Usual for ${durationText(minutes)}: ${rangeText(range)}.${suggested ? ` The team suggested ${suggested}.` : ""} Your rate is up to you.`
               : suggested
-                ? `The team suggested ${suggested}. Your rate can be higher or lower.`
-                : undefined
+                ? `Minimum £${MIN_PAY}. The team suggested ${suggested}. Your rate can be higher or lower.`
+                : `Minimum £${MIN_PAY}.`
           }
         >
           <input
@@ -63,7 +66,7 @@ export function ApplyCard({
             name="rate"
             type="number"
             inputMode="decimal"
-            min={1}
+            min={MIN_PAY}
             step="0.5"
             placeholder="25"
             className="pl-input"
@@ -72,7 +75,8 @@ export function ApplyCard({
             onChange={(e) => setRate(e.target.value)}
           />
         </Field>
-        <p aria-live="polite" className={check === "within" ? "hidden" : "text-[13px] font-medium text-warning"}>
+        <p aria-live="polite" className={belowMin || check !== "within" ? "text-[13px] font-medium text-warning" : "hidden"}>
+          {belowMin && `The minimum rate is £${MIN_PAY}. Keepers are paid for their time.`}
           {check === "above" && range && `Above the usual ${rangeText(range)}. The team may pick a cheaper keeper.`}
           {check === "below" && range && `Below the usual ${rangeText(range)}. You can ask for more if you want to.`}
         </p>

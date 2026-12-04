@@ -5,13 +5,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { DateTile, MatchChips } from "@/components/app/match-card";
 import { LevelPicker } from "@/components/app/level-picker";
+import { MinPayInfo } from "@/components/app/min-pay-info";
 import { CtaAction } from "@/components/platform/cta-button";
 import { Field, FormError, RequirementTag, SelectField, SubmitButton, TextField } from "@/components/platform/form-fields";
 import { createMatchAction, updateMatchAction, type MatchActionState } from "@/lib/actions/matches";
 import { londonLocalToIso, timeRange, todayLondon } from "@/lib/format";
 import { searchPlaces, type Place } from "@/lib/geocode";
 import { FORMAT_OPTIONS, NOTES_MAX, SURFACE_OPTIONS } from "@/lib/match-options";
-import { DURATION_OPTIONS, durationText, rangeText, recommendedRange, suggestedBudget } from "@/lib/pricing";
+import { DURATION_OPTIONS, MIN_PAY, durationText, rangeText, recommendedRange, suggestedBudget } from "@/lib/pricing";
 import { AGE_FROM_OPTIONS, AGE_TO_OPTIONS } from "@/lib/profile";
 import { KEEPER_OPTIONS } from "@/lib/slots";
 
@@ -217,6 +218,9 @@ export function NewMatchForm({
           const e2: Errors = {};
           if (!v.format) e2.format = "Choose the format.";
           if (!v.surface) e2.surface = "Choose the surface.";
+          const budgetNum = Number(budget);
+          if (!budget) e2.budget = `Set a budget of at least £${MIN_PAY}.`;
+          else if (Number.isNaN(budgetNum) || budgetNum < MIN_PAY) e2.budget = `The minimum budget is £${MIN_PAY}. Keepers are paid for their time.`;
           const all: Errors = notesOnly ? {} : { ...e1, ...e2 };
           if (Object.keys(all).length > 0) {
             setErrors(all);
@@ -504,14 +508,14 @@ export function NewMatchForm({
             name="budget"
             type="number"
             inputMode="decimal"
-            min={0}
+            min={MIN_PAY}
             step="0.5"
             placeholder="30"
-            tag="optional"
+            aside={<MinPayInfo audience="team" />}
             hint={
               range
-                ? `Usual for ${durationText(minutes)} of ${v.format}-a-side: ${rangeText(range)}. Keepers still apply with their own rate.`
-                : "What you expect to pay. Keepers still apply with their own rate."
+                ? `Minimum £${MIN_PAY}. Usual for ${durationText(minutes)} of ${v.format}-a-side: ${rangeText(range)}. Keepers still apply with their own rate.`
+                : `Minimum £${MIN_PAY}. What you expect to pay. Keepers still apply with their own rate.`
             }
             value={budget}
             onChange={(e) => {

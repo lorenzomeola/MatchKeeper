@@ -96,12 +96,13 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "classN
   error?: string;
   optional?: boolean;
   tag?: FieldTag;
+  aside?: ReactNode;
 };
 
-export function TextField({ label, hint, error, optional, tag, name, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, optional, tag, aside, name, ...props }: TextFieldProps) {
   const id = useId();
   return (
-    <Field label={label} htmlFor={id} hint={hint} error={error} optional={optional} tag={tag}>
+    <Field label={label} htmlFor={id} hint={hint} error={error} optional={optional} tag={tag} aside={aside}>
       <input
         id={id}
         name={name}

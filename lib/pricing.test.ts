@@ -4,6 +4,7 @@ import {
   durationShort,
   durationText,
   isDuration,
+  MIN_PAY,
   matchMinutes,
   rangeText,
   rateVsRange,
@@ -47,6 +48,16 @@ test("presupuesto sugerido: punto medio en libras enteras", () => {
   assert.equal(suggestedBudget(11, 120), 45);
   assert.equal(suggestedBudget(null, 60), null);
   assert.equal(suggestedBudget(5, 75), null);
+});
+
+test("el mínimo es 15 y ningún rango ni presupuesto sugerido queda por debajo", () => {
+  assert.equal(MIN_PAY, 15);
+  for (const f of [5, 7, 9]) {
+    for (const m of [60, 90, 120]) {
+      assert.ok(recommendedRange(f, m)!.min >= MIN_PAY);
+      assert.ok(suggestedBudget(f, m)! >= MIN_PAY);
+    }
+  }
 });
 
 test("duracion del partido y validacion", () => {
