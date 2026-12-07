@@ -3,8 +3,10 @@ import Link from "next/link";
 import { Avatar } from "@/components/app/avatar";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { SeenMark } from "@/components/app/seen-mark";
 import { StatusBadge } from "@/components/app/status-badge";
 import { SupportBroadcast } from "@/components/app/support-broadcast";
+import { Tabs } from "@/components/app/tabs";
 import { ChatIcon } from "@/components/platform/icons";
 import { loadOpenMatchOptions, loadSupportInbox } from "@/lib/data/support";
 import { shortWhen } from "@/lib/format";
@@ -14,15 +16,19 @@ import { openMatchesPhrase } from "@/lib/support-templates";
 
 export const metadata: Metadata = { title: "Inbox", robots: { index: false } };
 
-export default async function AdminInboxPage() {
+export default async function AdminInboxPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab: rawTab } = await searchParams;
+  const tab = rawTab === "unseen" ? "unseen" : "all";
   const supabase = await createClient();
   const origin = appUrl();
-  const [rows, open, { count: approved }, { count: players }] = await Promise.all([
+  const [allRows, open, { count: approved }, { count: players }] = await Promise.all([
     loadSupportInbox(),
     loadOpenMatchOptions(origin),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "goalkeeper").eq("approved", true),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "player").eq("is_admin", false),
   ]);
+  const unseenCount = allRows.filter((r) => r.seen && !r.seen.seen).length;
+  const rows = tab === "unseen" ? allRows.filter((r) => r.seen && !r.seen.seen) : allRows;
 
   return (
     <>
@@ -41,12 +47,27 @@ export default async function AdminInboxPage() {
         <SupportBroadcast audience="player" recipientCount={players ?? 0} vars={{}} urgentMatches={[]} />
       </div>
 
-      {rows.length === 0 ? (
-        <EmptyState
-          icon={ChatIcon}
-          title="No conversations yet"
-          body="Start one from a user's page in Users, or message all approved keepers or all players at once."
+      {allRows.length > 0 && (
+        <Tabs
+          base="/admin/inbox"
+          active={tab}
+          tabs={[
+            { value: "all", label: "All", count: allRows.length },
+            { value: "unseen", label: "Not seen yet", count: unseenCount },
+          ]}
         />
+      )}
+
+      {rows.length === 0 ? (
+        tab === "unseen" ? (
+          <EmptyState icon={ChatIcon} title="Everyone has opened your last message" body="Nobody is waiting to see what you sent." />
+        ) : (
+          <EmptyState
+            icon={ChatIcon}
+            title="No conversations yet"
+            body="Start one from a user's page in Users, or message all approved keepers or all players at once."
+          />
+        )
       ) : (
         <ul className="pl-surface divide-y divide-line overflow-hidden rounded-[var(--r-lg)]">
           {rows.map((r) => (
@@ -66,7 +87,10 @@ export default async function AdminInboxPage() {
                         <StatusBadge tone={r.approved ? "success" : "warning"}>{r.approved ? "Approved" : "In review"}</StatusBadge>
                       )}
                     </span>
-                    <span className="shrink-0 text-xs text-muted">{shortWhen(r.lastMessageAt)}</span>
+                    <span className="flex shrink-0 items-center gap-2.5">
+                      {r.seen && <SeenMark status={r.seen} />}
+                      <span className="text-xs text-muted">{shortWhen(r.lastMessageAt)}</span>
+                    </span>
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
                     <span className={`truncate text-sm ${r.unread > 0 ? "text-fg" : "text-muted"}`}>
