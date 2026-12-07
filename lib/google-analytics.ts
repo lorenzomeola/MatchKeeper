@@ -58,6 +58,34 @@ export function trackGaPageView(path: string) {
   });
 }
 
+/** No hace nada si GA no se ha cargado, es decir, sin consentimiento. */
+export function trackGaEvent(name: string, params?: Record<string, string | number>) {
+  gaWindow().gtag?.("event", name, params);
+}
+
+/** Rol y categoría de un enlace de registro (`/signup/<rol>` o `/signup?role=`), o null si no lo es. */
+export function parseSignupLink(
+  href: string,
+  origin: string,
+): { role: "goalkeeper" | "player" | null; category: "men" | "women" | null; path: string } | null {
+  let url: URL;
+  try {
+    url = new URL(href, origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== origin) return null;
+  const match = /^\/signup(?:\/([^/]+))?\/?$/.exec(url.pathname);
+  if (!match) return null;
+  const role = [match[1], url.searchParams.get("role")].find((r) => r === "goalkeeper" || r === "player");
+  const category = url.searchParams.get("category");
+  return {
+    role: role === "goalkeeper" || role === "player" ? role : null,
+    category: category === "men" || category === "women" ? category : null,
+    path: `${url.pathname}${url.search}`,
+  };
+}
+
 export function grantGoogleAnalytics(id: string) {
   gaWindow()[`ga-disable-${id}`] = false;
 }
