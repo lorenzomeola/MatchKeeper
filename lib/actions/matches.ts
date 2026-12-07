@@ -269,7 +269,6 @@ export async function createMatchAction(
     .select("id")
     .single();
 
-  // 23505: el índice único de db/duplicate-matches.sql frena el doble envío simultáneo.
   if (error || !created) {
     if (series) await supabase.from("match_series").delete().eq("id", series.id);
     // 23505: el índice único de db/duplicate-matches.sql frena el doble envío simultáneo.
