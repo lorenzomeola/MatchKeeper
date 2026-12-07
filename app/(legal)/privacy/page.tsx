@@ -13,7 +13,7 @@ export const revalidate = 60;
 
 export default function PrivacyPage() {
   return (
-    <LegalShell eyebrow="Legal" title="Privacy Policy" updated="2026-11-27">
+    <LegalShell eyebrow="Legal" title="Privacy Policy" updated="2026-12-07">
       {(payments) => (
         <>
       <p>
@@ -49,6 +49,11 @@ export default function PrivacyPage() {
         <li>
           Goalkeepers only, optional: your Instagram username. Only MatchKeeper admins can see it,
           to help verify your profile.
+        </li>
+        <li>
+          Goalkeepers only, optional: the area where you prefer to play, a point on the map and a
+          distance. We save the point to within about 500 metres, never your exact address. Only you
+          and MatchKeeper admins can see it, so we know which parts of London our keepers cover.
         </li>
         <li>
           Goalkeepers only, optional: up to three video clips of you in goal. They are stored
@@ -133,6 +138,11 @@ export default function PrivacyPage() {
           change or remove them in your profile at any time.
         </li>
         <li>
+          A goalkeeper&apos;s preferred area: our legitimate interest in understanding which parts
+          of London are covered by keepers. It is optional and you can change or remove it in your
+          profile at any time.
+        </li>
+        <li>
           Check-in location: our legitimate interest in recording attendance and resolving
           disagreements. Your browser also asks for location permission; permission to use a device
           feature is separate from the legal basis for processing the resulting record.
@@ -176,8 +186,8 @@ export default function PrivacyPage() {
           Other users can see the match and profile information made available by the service,
           including names, profile photos, playing information, reviews and requested rates.
           Profile photos are stored in a public bucket: anyone with the image URL can view them.
-          Chat, check-in photos and goalkeeper clips are not public. Mobile numbers and Instagram
-          usernames are only visible to you and MatchKeeper admins.
+          Chat, check-in photos and goalkeeper clips are not public. Mobile numbers, Instagram
+          usernames and preferred areas are only visible to you and MatchKeeper admins.
         </li>
         {payments && <li>Stripe, to process payments.</li>}
         <li>
@@ -292,7 +302,7 @@ export default function PrivacyPage() {
       </p>
       <ul>
         <li>
-          Mobile number, Instagram username and goalkeeper clips: kept while your account is active.
+          Mobile number, Instagram username, preferred area and goalkeeper clips: kept while your account is active.
           You can change or remove them in your profile at any time, and they are deleted when
           your account is closed or erased.
         </li>

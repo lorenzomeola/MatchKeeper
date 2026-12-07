@@ -21,6 +21,8 @@ import {
   type KeeperVideo,
   type Role,
 } from "@/lib/profile";
+import type { Area } from "@/lib/coverage";
+import { AreaField } from "@/components/platform/area-field";
 import { AvatarUpload } from "@/components/platform/avatar-upload";
 import { KeeperVideoUpload } from "@/components/platform/keeper-video-upload";
 import {
@@ -41,12 +43,14 @@ export function ProfileForm({
   userId,
   initial,
   videos = [],
+  area = null,
   inShell = false,
 }: {
   role: Role;
   userId: string;
   initial: ProfileValues;
   videos?: KeeperVideo[];
+  area?: Area | null;
   /** Dentro del shell de la app: la barra de avance se pega bajo la barra superior y no hay "Skip". */
   inShell?: boolean;
 }) {
@@ -351,6 +355,8 @@ export function ProfileForm({
         </Field>
 
         {isKeeper && <KeeperVideoUpload userId={userId} initial={videos} />}
+
+        {isKeeper && <AreaField initial={area} error={fe.area} />}
 
         <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
           {inShell ? (

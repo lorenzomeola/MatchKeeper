@@ -6,7 +6,7 @@ import { FloodlightBackdrop } from "@/components/platform/floodlight-backdrop";
 import { ProfileForm } from "@/components/platform/profile-form";
 import { ThemeToggle } from "@/components/platform/theme";
 import { completeness, profileChecklist, valuesFromRow, type Role } from "@/lib/profile";
-import { getOrCreateProfile, loadMyContact } from "@/lib/profile-ensure";
+import { getOrCreateProfile, loadMyArea, loadMyContact } from "@/lib/profile-ensure";
 import { loadKeeperVideos } from "@/lib/data/keeper-videos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,6 +43,7 @@ export default async function OnboardingPage() {
 
   const initial = valuesFromRow({ ...profile, ...(await loadMyContact(supabase, user.id)) }, teamName);
   const videos = role === "goalkeeper" ? await loadKeeperVideos(user.id) : [];
+  const area = role === "goalkeeper" ? await loadMyArea(supabase, user.id) : null;
   const isComplete = completeness(profileChecklist(role, initial)).requiredMissing.length === 0;
 
   return (
@@ -68,7 +69,7 @@ export default async function OnboardingPage() {
         </p>
 
         <div className="mt-12">
-          <ProfileForm role={role} userId={user.id} initial={initial} videos={videos} />
+          <ProfileForm role={role} userId={user.id} initial={initial} videos={videos} area={area} />
         </div>
       </main>
     </div>

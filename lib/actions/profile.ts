@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isAreaPoint, isAreaRadius, roundAreaPoint } from "@/lib/coverage";
 import { normalizeInstagram } from "@/lib/instagram";
 import { normalizeUkMobile } from "@/lib/phone";
 import { BIO_MAX, KEEPER_BIO_MIN, LEVELS, PLAYER_KINDS, isAgeRange, isAvailableCity, isCategory, type PlayerKind } from "@/lib/profile";
@@ -10,7 +11,7 @@ export type ProfileActionState = {
   error: string | null;
   fieldErrors?: Partial<
     Record<
-      "displayName" | "city" | "bio" | "experienceYears" | "ageRange" | "teamName" | "avatarUrl" | "playerKind" | "phone" | "instagram" | "category",
+      "displayName" | "city" | "bio" | "experienceYears" | "ageRange" | "teamName" | "avatarUrl" | "playerKind" | "phone" | "instagram" | "category" | "area",
       string
     >
   >;
@@ -76,6 +77,14 @@ export async function saveProfileAction(
   else if (isKeeper && !phone) fieldErrors.phone = "Add your mobile so we can reach you about bookings.";
   if (instagramRaw && !instagram) fieldErrors.instagram = "Enter your Instagram username, like @yourhandle.";
 
+  // Zona preferida (opcional, solo porteros): sin campos se borra.
+  const hasArea = isKeeper && text("areaLat") !== "";
+  const areaPoint = { lat: Number(text("areaLat")), lng: Number(text("areaLng")) };
+  const areaRadius = Number(text("areaRadius"));
+  if (hasArea && (!isAreaPoint(areaPoint) || !isAreaRadius(areaRadius))) {
+    fieldErrors.area = "Put the pin inside the UK and choose a distance.";
+  }
+
   // La URL solo se acepta si apunta a la carpeta propia del bucket de avatares:
   // evita guardar enlaces externos arbitrarios como foto de perfil.
   const ownFolder = `/storage/v1/object/public/avatars/${user.id}/`;
@@ -115,6 +124,21 @@ export async function saveProfileAction(
   if (phoneError) {
     console.error("saveProfileAction: phone save failed", phoneError);
     return { error: "We saved your profile but not your mobile number. Please try again." };
+  }
+
+  if (isKeeper) {
+    if (hasArea) {
+      const { error: areaError } = await supabase
+        .from("keeper_areas")
+        .upsert({ profile_id: user.id, ...roundAreaPoint(areaPoint), radius_km: areaRadius, updated_at: new Date().toISOString() });
+      if (areaError) {
+        console.error("saveProfileAction: area save failed", areaError);
+        return { error: "We saved your profile but not your area. Please try again." };
+      }
+    } else {
+      const { error: areaError } = await supabase.from("keeper_areas").delete().eq("profile_id", user.id);
+      if (areaError) console.error("saveProfileAction: area delete failed", areaError);
+    }
   }
 
   if (playerKind === "team" && teamName) {

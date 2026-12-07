@@ -423,6 +423,20 @@ export const profileContacts = pgTable("profile_contacts", {
     .defaultNow(),
 });
 
+// Zona preferida del portero (opcional, informativa). Solo la ven su dueño y los admins (db/keeper-areas.sql).
+export const keeperAreas = pgTable("keeper_areas", {
+  profileId: uuid("profile_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  // Centro redondeado a ~500 m al guardar.
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  radiusKm: smallint("radius_km").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 // Solicitud de borrado de cuenta: la crea el usuario y la ejecuta un admin a mano (db/deletion-requests.sql).
 export const deletionRequests = pgTable("deletion_requests", {
   profileId: uuid("profile_id")
