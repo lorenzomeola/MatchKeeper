@@ -12,6 +12,7 @@ import { ensureProfile, profileInfoFromUser } from "@/lib/profile-ensure";
 export type AuthActionState = {
   error: string | null;
   checkEmail?: boolean;
+  existingAccount?: boolean;
   sent?: boolean;
   // Se devuelven para que el formulario no se vacíe tras un error (nunca la contraseña).
   values?: { displayName?: string; city?: string; email?: string; category?: string; phone?: string; instagram?: string };
@@ -92,6 +93,11 @@ export async function signUpAction(
 
   if (!data.user) {
     return { error: "We couldn't create the account. Please try again.", values };
+  }
+
+  // Con "Confirm email" activo, un correo ya registrado devuelve un usuario falso sin identidades y no envía nada.
+  if (data.user.identities?.length === 0) {
+    return { error: "An account with this email already exists.", existingAccount: true, values };
   }
 
   // Si "Confirm email" está desactivado en Supabase, ya hay sesión activa.
