@@ -16,6 +16,9 @@ export type MarketplaceTemplateData = {
   match_updated_applicant: { pitch: string; when: string; kind: UpdateKind; changes: string[]; matchUrl: string };
   match_cancelled_applicant: { pitch: string; when: string; browseUrl: string };
   match_updated_keeper: { pitch: string; when: string; kind: UpdateKind; changes: string[]; matchUrl: string; profileUrl: string };
+  keeper_invited: { teamName: string; pitch: string; dates: string[]; rate: string; matchUrl: string };
+  invite_accepted_team: { keeperName: string; pitch: string; when: string; rate: string; matchUrl: string };
+  invite_declined_team: { keeperName: string; pitch: string; when: string; matchUrl: string };
 };
 
 type Ctx = { siteUrl: string };
@@ -176,5 +179,36 @@ export const MARKETPLACE_BUILDERS: { [K in keyof MarketplaceTemplateData]: Build
     ],
     cta: { label: "View the match", url: d.matchUrl },
     note: `You get this because you're an approved keeper. You can turn match emails off in your profile: ${d.profileUrl}`,
+  }),
+
+  keeper_invited: (d) => ({
+    title: `${d.teamName} want you back`,
+    subject: `${d.teamName} want you back in goal at ${d.pitch}`,
+    paragraphs: [
+      `${d.teamName} invited you to keep goal again at ${d.pitch}, at your rate of ${d.rate}.`,
+      { label: d.dates.length === 1 ? "The match" : "The matches", quote: d.dates },
+      "Say yes to each date you can make. The team then confirms the booking.",
+    ],
+    cta: { label: d.dates.length === 1 ? "See the invite" : "See the first invite", url: d.matchUrl },
+  }),
+
+  invite_accepted_team: (d) => ({
+    title: `${d.keeperName} is in`,
+    subject: `${d.keeperName} is in for ${d.pitch}`,
+    paragraphs: [
+      `${d.keeperName} said yes to ${d.pitch} on ${d.when}, at ${d.rate}.`,
+      "Confirm the booking to lock it in.",
+    ],
+    cta: { label: "Confirm the booking", url: d.matchUrl },
+  }),
+
+  invite_declined_team: (d) => ({
+    title: `${d.keeperName} can't make this one`,
+    subject: `${d.keeperName} can't make ${d.pitch}`,
+    paragraphs: [
+      `${d.keeperName} can't keep goal at ${d.pitch} on ${d.when}.`,
+      "Your match is still open, so other keepers nearby can apply.",
+    ],
+    cta: { label: "View the match", url: d.matchUrl },
   }),
 };

@@ -89,7 +89,10 @@ export default async function EditMatchPage({
         title="Edit your match"
         description="Change what you need. Your applications stay, and keepers are told about relevant changes."
       />
-      <NewMatchForm category={match.category ?? "men"} edit={{ matchId: id, initial, notesOnly }} />
+      <NewMatchForm
+        category={match.category ?? "men"}
+        edit={{ matchId: id, initial, notesOnly, inSeries: Boolean(match.series_id) }}
+      />
     </>
   );
 }

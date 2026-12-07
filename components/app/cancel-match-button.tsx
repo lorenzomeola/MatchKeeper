@@ -7,7 +7,18 @@ import { useToast } from "@/components/app/toast";
 import { cancelMatchAction } from "@/lib/actions/matches";
 
 /** Cancela un partido abierto con confirmación: no se borra, queda en el historial como cancelado. */
-export function CancelMatchButton({ matchId, pitch, applicants }: { matchId: string; pitch: string; applicants: number }) {
+export function CancelMatchButton({
+  matchId,
+  pitch,
+  applicants,
+  inSeries = false,
+}: {
+  matchId: string;
+  pitch: string;
+  applicants: number;
+  /** Fecha de un partido recurrente: solo se cancela esta. */
+  inSeries?: boolean;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -33,14 +44,15 @@ export function CancelMatchButton({ matchId, pitch, applicants }: { matchId: str
         onClick={() => setOpen(true)}
         className="inline-flex min-h-11 items-center text-sm font-medium text-danger underline-offset-4 hover:underline"
       >
-        Cancel match
+        Cancel {inSeries ? "this date" : "match"}
       </button>
 
-      <Sheet open={open} title="Cancel this match?" onClose={() => !pending && setOpen(false)}>
+      <Sheet open={open} title={inSeries ? "Cancel this date?" : "Cancel this match?"} onClose={() => !pending && setOpen(false)}>
         <div className="grid gap-4">
           <p className="pl-prose text-[15px]">
-            {pitch} will be marked as cancelled. It stays in your history under Past, but it can&apos;t be reopened: post a
-            new match if plans change.
+            {inSeries
+              ? `Only this date at ${pitch} is cancelled. The other dates keep repeating as usual, and this one stays in your history.`
+              : `${pitch} will be marked as cancelled. It stays in your history under Past, but it can't be reopened: post a new match if plans change.`}
           </p>
           <p className="text-sm text-muted">
             {applicants > 0

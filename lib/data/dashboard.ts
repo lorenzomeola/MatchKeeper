@@ -21,6 +21,7 @@ export type MatchRow = {
   keepers_needed: number;
   pref_age_min?: string | null;
   pref_age_max?: string | null;
+  repeat_weeks?: number | null;
   status: "open" | "assigned" | "completed" | "cancelled";
 };
 

@@ -8,9 +8,11 @@ import { BookedKeeper } from "@/components/app/booked-keeper";
 import { BookingCard, type BookingForCard } from "@/components/app/booking-card";
 import { CancelMatchButton } from "@/components/app/cancel-match-button";
 import { EmptyState } from "@/components/app/empty-state";
+import { InviteCard } from "@/components/app/invite-card";
 import { MatchHero } from "@/components/app/match-hero";
 import { Section } from "@/components/app/page-header";
 import { PaymentSetupCard } from "@/components/app/payment-setup-card";
+import { SeriesCard, type SeriesDate } from "@/components/app/series-card";
 import { StandingCard } from "@/components/app/standing-card";
 import { PaymentModeNotice } from "@/components/platform/payment-mode-notice";
 import { loadMyStanding } from "@/lib/data/standing";
@@ -22,9 +24,11 @@ import { PostedToast } from "@/components/app/posted-toast";
 import { ReviewCard } from "@/components/app/review-card";
 import { MATCH_STATUS, StatusBadge } from "@/components/app/status-badge";
 import { ArrowLeftIcon, ChatIcon, StarIcon, UsersIcon } from "@/components/platform/icons";
-import { daysAway, isPast, money, splitAddress } from "@/lib/format";
+import { daysAway, isPast, londonLocalToIso, longDate, money, splitAddress } from "@/lib/format";
 import { sameCategory } from "@/lib/profile";
 import { matchMinutes } from "@/lib/pricing";
+import { repeatSentence } from "@/lib/recurrence";
+import type { SeriesRow } from "@/lib/series";
 import { getPaymentMode } from "@/lib/payments/mode";
 import { slotsLabel } from "@/lib/slots";
 import { createClient } from "@/lib/supabase/server";
@@ -102,6 +106,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   }
 
   let mine: { id: string; status: string; rate: string | number; message: string | null } | null = null;
+  let invite: { id: string; rate: string | number } | null = null;
   if (!isOwner && isKeeper) {
     const { data } = await supabase
       .from("applications")
@@ -110,6 +115,16 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
       .eq("goalkeeper_id", user.id)
       .maybeSingle();
     mine = data;
+    if (!mine) {
+      const { data: inv } = await supabase
+        .from("match_invites")
+        .select("id, rate")
+        .eq("match_id", id)
+        .eq("goalkeeper_id", user.id)
+        .eq("status", "pending")
+        .maybeSingle();
+      invite = inv;
+    }
   }
 
   // Quien publica: se muestra al portero con el nombre del equipo si existe.
@@ -192,6 +207,65 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   // Con el partido cancelado la candidatura aceptada sigue en base de datos, pero ya no hay reserva vigente.
   const bookingEnded = match.status === "cancelled" && (isOwner ? bookings.length > 0 : myBooking?.status === "cancelled");
 
+  // Partido recurrente, visto por el equipo: próximas fechas, portero habitual y a quién se puede volver a invitar.
+  let series: (SeriesRow & { dates: SeriesDate[]; regular: { name: string; avatarUrl: string | null; rate: number } | null }) | null = null;
+  if (isOwner && match.series_id) {
+    const { data: s } = await supabase.from("match_series").select("*").eq("id", match.series_id).maybeSingle();
+    if (s) {
+      const row = s as SeriesRow;
+      const { data: rows } = await supabase
+        .from("matches")
+        .select("id, starts_at, status, applications(goalkeeper_id, status)")
+        .eq("series_id", row.id)
+        .neq("status", "cancelled")
+        .gte("ends_at", new Date().toISOString())
+        .order("starts_at", { ascending: true })
+        .limit(4);
+      const upcoming = (rows ?? []) as { id: string; starts_at: string; status: string; applications: { goalkeeper_id: string; status: string }[] }[];
+      const reg = row.regular_keeper_id;
+      const [{ data: invites }, { data: regProfile }] = await Promise.all([
+        reg && upcoming.length > 0
+          ? supabase.from("match_invites").select("match_id, status").eq("goalkeeper_id", reg).in("match_id", upcoming.map((m) => m.id))
+          : Promise.resolve({ data: [] as { match_id: string; status: string }[] }),
+        reg
+          ? supabase.from("profiles").select("display_name, avatar_url").eq("id", reg).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+      const inviteOf = new Map((invites ?? []).map((i) => [i.match_id, i.status]));
+      const dates: SeriesDate[] = upcoming.map((m): SeriesDate => {
+        const regApp = reg ? m.applications.find((a) => a.goalkeeper_id === reg) : undefined;
+        const applied = m.applications.filter((a) => a.status === "pending").length;
+        const inv = inviteOf.get(m.id);
+        const base = { id: m.id, startsAt: m.starts_at, current: m.id === match.id };
+        if (m.status !== "open" || regApp?.status === "accepted") return { ...base, label: "Booked", tone: "success" };
+        if (regApp?.status === "pending") return { ...base, label: "Said yes", tone: "accent" };
+        if (inv === "pending") return { ...base, label: "Invited", tone: "muted" };
+        if (inv === "declined") return { ...base, label: "Can't make it", tone: "warning" };
+        if (applied > 0) return { ...base, label: `${applied} applied`, tone: "accent" };
+        return { ...base, label: "Open", tone: "muted" };
+      });
+      series = {
+        ...row,
+        dates,
+        regular: reg
+          ? { name: regProfile?.display_name ?? "Your keeper", avatarUrl: regProfile?.avatar_url ?? null, rate: Number(row.regular_rate ?? 0) }
+          : null,
+      };
+    }
+  }
+  const regularId = series?.regular_keeper_id ?? null;
+  const rebookable = series
+    ? acceptedApps
+        .filter((a) => a.goalkeeper_id !== regularId && latestFor(a.id)?.status !== "cancelled" && !bookingEnded)
+        .map((a) => ({
+          applicationId: a.id,
+          name: a.profiles?.display_name ?? "Your keeper",
+          avatarUrl: a.profiles?.avatar_url ?? null,
+          rate: Number(a.rate),
+        }))
+    : [];
+  const dayAt = (day: string) => longDate(londonLocalToIso(`${day}T12:00`) ?? `${day}T12:00:00Z`);
+
   return (
     <>
       <Suspense>
@@ -223,11 +297,28 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
         }
         cancel={
           isOwner && match.status === "open" && !expired && acceptedApps.length === 0 ? (
-            <CancelMatchButton matchId={match.id} pitch={splitAddress(match.address).name} applicants={pending.length} />
+            <CancelMatchButton
+              matchId={match.id}
+              pitch={splitAddress(match.address).name}
+              applicants={pending.length}
+              inSeries={Boolean(match.series_id)}
+            />
           ) : undefined
         }
         booked={acceptedApps.length}
       />
+
+      {series && (
+        <SeriesCard
+          seriesId={series.id}
+          active={series.active}
+          schedule={repeatSentence(series.interval_weeks, dayAt(series.first_date).split(" ")[0], series.start_time.slice(0, 5))}
+          until={series.ends_on ? `Until ${dayAt(series.ends_on)}` : null}
+          dates={series.dates}
+          regular={series.regular}
+          candidates={rebookable}
+        />
+      )}
 
       {!isOwner && myBooking && (
         <BookingCard role="keeper" booking={myBooking} startsAt={match.starts_at} endsAt={match.ends_at} photoUrl={photoOf(myBooking)} />
@@ -288,6 +379,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
                   minutes={matchMinutes(match.starts_at, match.ends_at)}
                   free={!payments}
                   newIds={newApplicantIds}
+                  regularKeeperId={regularId}
                 />
               )}
             </Section>
@@ -331,7 +423,10 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
             </section>
           )}
 
-          {canApply && !suspended && paymentsReady && (
+          {canApply && !suspended && paymentsReady && invite && (
+            <InviteCard inviteId={invite.id} teamName={posterName} rate={money(invite.rate) ?? ""} free={!payments} />
+          )}
+          {canApply && !suspended && paymentsReady && !invite && (
             <ApplyCard
               matchId={match.id}
               budget={match.budget_suggested}

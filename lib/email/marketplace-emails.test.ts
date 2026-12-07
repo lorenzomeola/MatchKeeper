@@ -21,6 +21,9 @@ const SAMPLES: MarketplaceTemplateData = {
   match_updated_applicant: { pitch: "Hackney Marshes", when: "Saturday 10 October, 10:00 to 11:00", kind: "budget_up", changes: ["Budget: £30 → £45"], matchUrl: url },
   match_cancelled_applicant: { pitch: "Hackney Marshes", when: "Saturday 10 October, 10:00 to 11:00", browseUrl: url },
   match_updated_keeper: { pitch: "Hackney Marshes", when: "Saturday 10 October, 10:00 to 11:00", kind: "details", changes: ["Date and time: Saturday 10 October → Sunday 11 October"], matchUrl: url, profileUrl: "https://app.test/profile" },
+  keeper_invited: { teamName: "Real Letis", pitch: "Haggerston Park", dates: ["Monday 14 December, 19:00 to 20:30", "Monday 21 December, 19:00 to 20:30"], rate: "£30", matchUrl: url },
+  invite_accepted_team: { keeperName: "Sam", pitch: "Haggerston Park", when: "Monday 14 December, 19:00 to 20:30", rate: "£30", matchUrl: url },
+  invite_declined_team: { keeperName: "Sam", pitch: "Haggerston Park", when: "Monday 14 December, 19:00 to 20:30", matchUrl: url },
 };
 
 test("el aviso de partido editado cambia segun el caso", () => {

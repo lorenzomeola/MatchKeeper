@@ -1,10 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { loadMyStanding } from "@/lib/data/standing";
+import { submitApplication } from "@/lib/application-submit";
 import { defer } from "@/lib/email/booking-emails";
 import { notifyNewApplication } from "@/lib/email/marketplace-emails";
-import { getPaymentMode } from "@/lib/payments/mode";
 import { MIN_PAY } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,47 +32,11 @@ export async function applyToMatchAction(
   if (rate > RATE_MAX) return { error: `The rate can't be more than £${RATE_MAX}.` };
   if (message.length > MESSAGE_MAX) return { error: `Keep your message under ${MESSAGE_MAX} characters.` };
 
-  const paymentMode = await getPaymentMode();
-  if (paymentMode === "unavailable") {
-    return { error: "Bookings are temporarily unavailable. Please try again shortly." };
-  }
+  const res = await submitApplication(supabase, user.id, matchId, rate, message || null);
+  if ("error" in res) return { error: res.error };
 
-  // Sin pagos (beta) el portero no necesita cuenta de cobro. La política RLS aplica la misma regla.
-  if (paymentMode === "paid") {
-    const { data: payAccount } = await supabase
-      .from("keeper_stripe_accounts")
-      .select("payouts_enabled")
-      .eq("profile_id", user.id)
-      .maybeSingle();
-    if (!payAccount?.payouts_enabled) return { error: "Set up payments from your dashboard before applying." };
-  }
-
-  if ((await loadMyStanding(supabase, user.id)).level === "suspended") {
-    return { error: "Your account is suspended from applying to new matches." };
-  }
-
-  const { data: created, error } = await supabase
-    .from("applications")
-    .insert({
-      match_id: matchId,
-      goalkeeper_id: user.id,
-      rate,
-      message: message || null,
-    })
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    // 23505: ya aplicó (índice único por partido y portero).
-    if (error.code === "23505") return { error: "You already applied to this match." };
-    if (error.message?.includes("category_mismatch")) {
-      return { error: "This match is for a different category of football than your profile." };
-    }
-    console.error("applyToMatchAction failed", error);
-    return { error: "We couldn't send your application. Please try again." };
-  }
-
-  if (created) defer(() => notifyNewApplication(created.id));
+  const createdId = res.id;
+  if (createdId) defer(() => notifyNewApplication(createdId));
   revalidatePath(`/matches/${matchId}`);
   return { error: null, done: true };
 }
