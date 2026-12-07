@@ -155,6 +155,10 @@ export default function PrivacyPage() {
           Measuring our Meta ads with the Meta Pixel: your consent, given in the cookie banner. You
           can withdraw it at any time from &quot;Cookie settings&quot; in the footer.
         </li>
+        <li>
+          Understanding how our public pages are used with Google Analytics: your consent, given in
+          the cookie banner and withdrawable from the same footer link.
+        </li>
       </ul>
       <p>
         {payments
@@ -184,6 +188,10 @@ export default function PrivacyPage() {
         <li>
           Meta, only if you accept advertising cookies, to measure which of our ads bring people to
           MatchKeeper (see section 4). Meta also uses this data under its own privacy policy.
+        </li>
+        <li>
+          Google, only if you accept analytics cookies, to measure how our public pages are used
+          (see section 4). Google also uses this data under its own privacy policy.
         </li>
         <li>Resend, which receives recipients and email content to send account and service emails.</li>
         <li>
@@ -222,6 +230,12 @@ export default function PrivacyPage() {
         reject or make no choice, the pixel is not loaded. Your choice is kept in your
         browser&apos;s local storage; you can change it at any time from &quot;Cookie
         settings&quot; in the footer, and rejecting deletes those Meta cookies from this site.
+      </p>
+      <p>
+        Analytics cookies are also off unless you accept them. If you accept, we load Google
+        Analytics on the same public pages. It sets Google cookies (_ga and _ga_*) and receives the
+        pages you visit, with your IP address and browser information. If you reject or make no
+        choice, it is not loaded, and rejecting deletes those Google cookies from this site.
       </p>
 
       <h2>5. Transfers outside the UK and the EU</h2>
