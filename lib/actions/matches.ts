@@ -270,9 +270,6 @@ export async function createMatchAction(
     .single();
 
   // 23505: el índice único de db/duplicate-matches.sql frena el doble envío simultáneo.
-  if (error?.code === "23505") {
-    return { error: "You already have an open match at this pitch and time." };
-  }
   if (error || !created) {
     if (series) await supabase.from("match_series").delete().eq("id", series.id);
     // 23505: el índice único de db/duplicate-matches.sql frena el doble envío simultáneo.
