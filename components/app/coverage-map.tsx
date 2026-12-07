@@ -20,6 +20,8 @@ export type BoroughCollection = { features: { properties: { code: string; name: 
 
 type LatLng = { lat: number; lng: number };
 
+const londonZoom = () => (window.matchMedia("(min-width: 1024px)").matches ? 9.6 : 8.8);
+
 export function CoverageMap({ keepers, boroughs }: { keepers: CoverageKeeper[]; boroughs: BoroughCollection }) {
   const { theme } = useTheme();
   const [selected, setSelected] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function CoverageMap({ keepers, boroughs }: { keepers: CoverageKeeper[]; 
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const pointMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const hadSelection = useRef(false);
   const appliedTheme = useRef(theme);
   const layerState = useRef({ boroughData, areaData, selected });
 
@@ -82,7 +85,7 @@ export function CoverageMap({ keepers, boroughs }: { keepers: CoverageKeeper[]; 
       container: containerRef.current,
       style: MAP_STYLE[domTheme()],
       center: [LONDON_CENTER.lng, LONDON_CENTER.lat],
-      zoom: window.matchMedia("(min-width: 1024px)").matches ? 9.6 : 8.8,
+      zoom: londonZoom(),
       attributionControl: false,
     });
     map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-left");
@@ -133,6 +136,8 @@ export function CoverageMap({ keepers, boroughs }: { keepers: CoverageKeeper[]; 
     if (map.getLayer("borough-selected")) map.setFilter("borough-selected", ["==", ["get", "slug"], selected ?? ""]);
     const geometry = rows.find((r) => r.slug === selected)?.geometry;
     if (geometry) map.fitBounds(geometryBounds(geometry), { padding: 40, duration: 600 });
+    else if (hadSelection.current) map.easeTo({ center: [LONDON_CENTER.lng, LONDON_CENTER.lat], zoom: londonZoom(), duration: 600 });
+    hadSelection.current = !!geometry;
     // Solo reencuadra al cambiar de borough, no cuando cambian los porteros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);

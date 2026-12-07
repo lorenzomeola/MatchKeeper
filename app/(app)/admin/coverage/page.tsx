@@ -39,12 +39,13 @@ export default async function AdminCoveragePage({ searchParams }: { searchParams
         )}
       </p>
 
-      <nav aria-label="Filter" className="-mx-5 mb-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-        <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+      <nav aria-label="Filter" className="mb-6 flex flex-wrap gap-x-4 gap-y-2">
+        <ul className="flex flex-wrap gap-2">
           {CATEGORIES.map((c) => (
             <FilterChip key={c} href={href(c, status)} on={c === category} label={CATEGORY_LABEL[c]} />
           ))}
-          <li aria-hidden className="mx-1 w-px self-stretch bg-line" />
+        </ul>
+        <ul className="flex flex-wrap gap-2">
           {STATUSES.map((s) => (
             <FilterChip key={s} href={href(category, s)} on={s === status} label={STATUS_LABEL[s]} />
           ))}
