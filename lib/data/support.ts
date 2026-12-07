@@ -1,5 +1,6 @@
 import { dateTile, longDate, splitAddress, timeRange } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { seenStatus, type SeenStatus } from "@/lib/support-seen";
 
 export type SupportMessage = { id: string; keeper_id: string; sender_id: string | null; from_admin: boolean; body: string; created_at: string };
 
@@ -50,6 +51,8 @@ export type InboxRow = {
   lastMessageAt: string;
   last: { body: string; fromAdmin: boolean } | null;
   unread: number;
+  /** Si el usuario ya abrió tu último mensaje; null cuando el último es suyo. */
+  seen: SeenStatus | null;
 };
 
 /** Buzón compartido de admins: un hilo por portero, el más reciente primero. RLS deja leerlo solo a admins. */
@@ -74,16 +77,17 @@ export async function loadSupportInbox(): Promise<InboxRow[]> {
       .limit(1000),
   ]);
   const byId = new Map((people ?? []).map((p) => [p.id, p]));
-  const lastOf = new Map<string, { body: string; fromAdmin: boolean }>();
+  const lastOf = new Map<string, { body: string; fromAdmin: boolean; createdAt: string }>();
   const unreadOf = new Map<string, number>();
   const readAt = new Map(rows.map((t) => [t.keeper_id, t.admin_read_at]));
   for (const m of msgs ?? []) {
-    if (!lastOf.has(m.keeper_id)) lastOf.set(m.keeper_id, { body: m.body, fromAdmin: m.from_admin });
+    if (!lastOf.has(m.keeper_id)) lastOf.set(m.keeper_id, { body: m.body, fromAdmin: m.from_admin, createdAt: m.created_at });
     if (!m.from_admin && after(m.created_at, readAt.get(m.keeper_id) ?? null)) unreadOf.set(m.keeper_id, (unreadOf.get(m.keeper_id) ?? 0) + 1);
   }
 
   return rows.map((t) => {
     const p = byId.get(t.keeper_id);
+    const last = lastOf.get(t.keeper_id) ?? null;
     return {
       keeperId: t.keeper_id,
       name: p?.display_name ?? "Unknown user",
@@ -91,8 +95,9 @@ export async function loadSupportInbox(): Promise<InboxRow[]> {
       role: p?.role === "player" ? "player" : "goalkeeper",
       approved: p?.approved === true,
       lastMessageAt: t.last_message_at,
-      last: lastOf.get(t.keeper_id) ?? null,
+      last: last && { body: last.body, fromAdmin: last.fromAdmin },
       unread: unreadOf.get(t.keeper_id) ?? 0,
+      seen: seenStatus(last, t.keeper_read_at),
     };
   });
 }
