@@ -87,15 +87,13 @@ export default async function AdminInboxPage({ searchParams }: { searchParams: P
                         <StatusBadge tone={r.approved ? "success" : "warning"}>{r.approved ? "Approved" : "In review"}</StatusBadge>
                       )}
                     </span>
-                    <span className="flex shrink-0 items-center gap-2.5">
-                      {r.seen && <SeenMark status={r.seen} />}
-                      <span className="text-xs text-muted">{shortWhen(r.lastMessageAt)}</span>
-                    </span>
+                    <span className="shrink-0 text-xs text-muted">{shortWhen(r.lastMessageAt)}</span>
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
                     <span className={`truncate text-sm ${r.unread > 0 ? "text-fg" : "text-muted"}`}>
                       {r.last ? `${r.last.fromAdmin ? "MatchKeeper: " : ""}${r.last.body}` : ""}
                     </span>
+                    {r.seen && <SeenMark status={r.seen} />}
                     {r.unread > 0 && (
                       <span className="pl-tnum grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">
                         {r.unread > 9 ? "9+" : r.unread}
