@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DateTile } from "@/components/app/match-card";
 import { Spotlight } from "@/components/app/spotlight";
-import { ClockIcon, PencilIcon, PinIcon } from "@/components/platform/icons";
+import { ClockIcon, PencilIcon, PinIcon, RepeatIcon } from "@/components/platform/icons";
 import { longDate, money, splitAddress, SURFACE_LABEL, timeRange } from "@/lib/format";
 import { durationText, isDuration, matchMinutes } from "@/lib/pricing";
 import { ageRangeText, CATEGORY_CHIP } from "@/lib/profile";
+import { repeatChip } from "@/lib/recurrence";
 
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 
@@ -33,6 +34,7 @@ type HeroMatch = {
   keepers_needed: number | null;
   pref_age_min?: string | null;
   pref_age_max?: string | null;
+  repeat_weeks?: number | null;
 };
 
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
@@ -77,6 +79,7 @@ export function MatchHero({
   const two = (match.keepers_needed ?? 1) > 1;
   const budget = money(match.budget_suggested);
   const age = ageRangeText(match.pref_age_min, match.pref_age_max);
+  const repeat = repeatChip(match.repeat_weeks);
   const extras = [
     match.category ? (CATEGORY_CHIP[match.category] ?? null) : null,
     two ? `2 keepers \u00b7 ${booked} booked` : null,
@@ -141,8 +144,14 @@ export function MatchHero({
           <Fact label="Budget" value={budget ?? "Not set"} sub={budget ? (two ? "per keeper" : "suggested") : null} />
         </dl>
 
-        {extras.length > 0 && (
+        {(extras.length > 0 || repeat) && (
           <ul className="mt-3 flex flex-wrap gap-1.5">
+            {repeat && (
+              <li className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-strong">
+                <RepeatIcon className="h-3.5 w-3.5" />
+                {repeat}
+              </li>
+            )}
             {extras.map((c) => (
               <li key={c} className="rounded-[var(--r-xs)] bg-surface-2 px-2 py-1 text-xs font-medium text-fg-2">
                 {c}

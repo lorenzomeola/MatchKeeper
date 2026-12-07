@@ -6,7 +6,7 @@ import { Avatar } from "@/components/app/avatar";
 import { BookedPill } from "@/components/app/booking-progress";
 import { trackPointer } from "@/components/app/spotlight";
 import { StatusBadge } from "@/components/app/status-badge";
-import { ArrowRightIcon, ChatIcon, UsersIcon } from "@/components/platform/icons";
+import { ArrowRightIcon, ChatIcon, RepeatIcon, UsersIcon } from "@/components/platform/icons";
 import { money } from "@/lib/format";
 import { durationText, isDuration } from "@/lib/pricing";
 
@@ -39,6 +39,7 @@ export function ApplicantList({
   minutes,
   free = false,
   newIds = [],
+  regularKeeperId = null,
 }: {
   matchId: string;
   applicants: Applicant[];
@@ -47,6 +48,8 @@ export function ApplicantList({
   free?: boolean;
   /** Aplicaciones que el equipo aún no había visto al abrir la página. */
   newIds?: string[];
+  /** Portero habitual de la serie: sale destacado. */
+  regularKeeperId?: string | null;
 }) {
   const [sort, setSort] = useState<Sort>("rate");
   // Al marcarlas como vistas la página se refresca sin ellas: se conservan las de esta visita.
@@ -98,6 +101,7 @@ export function ApplicantList({
       <ul className="grid grid-cols-1 gap-3.5">
         {sorted.map((a) => {
           const isNew = fresh.has(a.id);
+          const isRegular = regularKeeperId === a.keeperId;
           const isLowest = applicants.length > 1 && a.rate === lowest;
           const facts = [
             a.experienceYears != null ? `${a.experienceYears} ${a.experienceYears === 1 ? "year" : "years"} as a keeper` : null,
@@ -136,8 +140,14 @@ export function ApplicantList({
                       </div>
                     </div>
 
-                    {(facts.length > 0 || a.clips > 0) && (
+                    {(facts.length > 0 || a.clips > 0 || isRegular) && (
                       <ul className="mt-3 flex flex-wrap gap-1.5">
+                        {isRegular && (
+                          <li className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[color-mix(in_oklab,var(--success)_14%,transparent)] px-2 py-1 text-xs font-semibold text-success">
+                            <RepeatIcon className="h-3.5 w-3.5" />
+                            Your regular keeper
+                          </li>
+                        )}
                         {a.clips > 0 && (
                           <li>
                             <Link

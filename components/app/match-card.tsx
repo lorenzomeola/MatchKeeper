@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Spotlight } from "@/components/app/spotlight";
+import { RepeatIcon } from "@/components/platform/icons";
 import { dateTile, money, SURFACE_LABEL, timeRange } from "@/lib/format";
 import { durationShort, isDuration, matchMinutes } from "@/lib/pricing";
 import { ageRangeText, CATEGORY_CHIP } from "@/lib/profile";
+import { repeatChip } from "@/lib/recurrence";
 
 type CardMatch = {
   id: string;
@@ -18,6 +20,7 @@ type CardMatch = {
   keepers_needed?: number | null;
   pref_age_min?: string | null;
   pref_age_max?: string | null;
+  repeat_weeks?: number | null;
 };
 
 export function DateTile({ iso, large }: { iso: string; large?: boolean }) {
@@ -41,6 +44,7 @@ export function MatchChips({ match }: { match: CardMatch }) {
   const age = ageRangeText(match.pref_age_min, match.pref_age_max);
   const minutes = matchMinutes(match.starts_at, match.ends_at);
   const two = (match.keepers_needed ?? 1) > 1;
+  const repeat = repeatChip(match.repeat_weeks);
   const chips = [
     match.category ? (CATEGORY_CHIP[match.category] ?? null) : null,
     isDuration(minutes) ? durationShort(minutes) : null,
@@ -52,9 +56,15 @@ export function MatchChips({ match }: { match: CardMatch }) {
     money(match.budget_suggested) ? `${money(match.budget_suggested)} budget${two ? " each" : ""}` : null,
   ].filter((c): c is string => !!c);
 
-  if (chips.length === 0) return null;
+  if (chips.length === 0 && !repeat) return null;
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5">
+      {repeat && (
+        <li className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-strong">
+          <RepeatIcon className="h-3.5 w-3.5" />
+          {repeat}
+        </li>
+      )}
       {chips.map((c) => (
         <li key={c} className="rounded-[var(--r-xs)] bg-surface-2 px-2 py-1 text-xs font-medium text-fg-2">
           {c}

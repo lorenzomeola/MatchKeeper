@@ -317,6 +317,17 @@ export function EyeIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+export function RepeatIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m16.8 3.6 3 3-3 3" />
+      <path d="M4.2 11.4v-.8a4 4 0 0 1 4-4h11.6" />
+      <path d="m7.2 20.4-3-3 3-3" />
+      <path d="M19.8 12.6v.8a4 4 0 0 1-4 4H4.2" />
+    </svg>
+  );
+}
+
 /** Logotipo de Stripe (marca registrada de Stripe, Inc.) para la fila de
  *  confianza. Se renderiza en `currentColor` para adaptarse a ambos temas. */
 export function StripeWordmark({ className = "h-4" }: IconProps) {

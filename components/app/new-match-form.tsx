@@ -9,12 +9,14 @@ import { MinPayInfo } from "@/components/app/min-pay-info";
 import { CtaAction } from "@/components/platform/cta-button";
 import { Field, FormError, RequirementTag, SelectField, SubmitButton, TextField } from "@/components/platform/form-fields";
 import { createMatchAction, updateMatchAction, type MatchActionState } from "@/lib/actions/matches";
-import { londonLocalToIso, timeRange, todayLondon } from "@/lib/format";
+import { londonLocalToIso, longDate, timeRange, todayLondon } from "@/lib/format";
 import { searchPlaces, type Place } from "@/lib/geocode";
 import { FORMAT_OPTIONS, NOTES_MAX, SURFACE_OPTIONS } from "@/lib/match-options";
 import { DURATION_OPTIONS, MIN_PAY, durationText, rangeText, recommendedRange, suggestedBudget } from "@/lib/pricing";
 import { AGE_FROM_OPTIONS, AGE_TO_OPTIONS } from "@/lib/profile";
+import { REPEAT_OPTIONS, repeatSentence } from "@/lib/recurrence";
 import { KEEPER_OPTIONS } from "@/lib/slots";
+import { ArrowRightIcon, CalendarIcon, RepeatIcon } from "@/components/platform/icons";
 
 const MapPicker = dynamic(() => import("@/components/map-picker"), {
   ssr: false,
@@ -67,7 +69,7 @@ export function NewMatchForm({
   initialDate?: string;
   category?: string;
   /** Editar un partido ya publicado; con `notesOnly` (portero reservado) solo se cambian las notas. */
-  edit?: { matchId: string; initial: MatchFormInitial; notesOnly: boolean };
+  edit?: { matchId: string; initial: MatchFormInitial; notesOnly: boolean; inSeries?: boolean };
 }) {
   const notesOnly = edit?.notesOnly ?? false;
   const [state, formAction, pending] = useActionState(edit ? updateMatchAction : createMatchAction, initialState);
@@ -94,6 +96,12 @@ export function NewMatchForm({
         },
   );
   const [pos, setPos] = useState(edit ? { lat: edit.initial.lat, lng: edit.initial.lng } : LONDON);
+  // Lo primero que elige quien publica: un partido suelto o uno que se repite. Al editar no se pregunta.
+  const [kind, setKind] = useState<"single" | "repeat" | null>(edit ? "single" : null);
+  const repeating = kind === "repeat";
+  const [repeat, setRepeat] = useState("1");
+  const [until, setUntil] = useState("");
+  const [untilError, setUntilError] = useState<string | null>(null);
   // El presupuesto sigue a formato y duración hasta que el jugador lo edita; al editar parte del que ya tiene.
   const [budgetTouched, setBudgetTouched] = useState(Boolean(edit));
   // La ubicación solo cuenta como puesta si salió de un resultado de búsqueda o el usuario movió el pin.
@@ -114,13 +122,15 @@ export function NewMatchForm({
 
   const server = state.fieldErrors ?? {};
   const err = (k: keyof Values) => errors[k] ?? server[k as keyof typeof server];
-  const serverStepOne = STEP_ONE.some((k) => server[k as keyof typeof server]);
+  const serverStepOne = STEP_ONE.some((k) => server[k as keyof typeof server]) || Boolean(server.repeat || server.until);
 
   function goNext() {
     const e = validateStepOne(v, today);
     if (!e.address && !placed) e.address = NOT_LOCATED;
     setErrors(e);
-    if (Object.keys(e).length === 0) setStep(2);
+    const badUntil = Boolean(repeating && until && v.date && until < v.date);
+    setUntilError(badUntil ? "The last match can't be before the first one." : null);
+    if (Object.keys(e).length === 0 && !badUntil) setStep(2);
     else if (e.address === NOT_LOCATED && !finding && !searched) void findOnMap();
   }
 
@@ -175,6 +185,9 @@ export function NewMatchForm({
   const startIso = v.date && v.startTime ? londonLocalToIso(`${v.date}T${v.startTime}`) : null;
   const endIso = startIso && minutes > 0 ? new Date(Date.parse(startIso) + minutes * 60_000).toISOString() : null;
   const timeText = startIso && endIso ? timeRange(startIso, endIso) : "Date and time to be set";
+  const repeatWeeks = repeating ? Number(repeat) : null;
+  const repeatText =
+    repeatWeeks && startIso ? repeatSentence(repeatWeeks, longDate(startIso).split(" ")[0], v.startTime) : null;
   const preview = {
     id: "preview",
     starts_at: startIso ?? placeholderIso,
@@ -188,6 +201,7 @@ export function NewMatchForm({
     keepers_needed: Number(v.keepers),
     pref_age_min: v.prefAgeMin || null,
     pref_age_max: v.prefAgeMax || null,
+    repeat_weeks: repeatWeeks,
   };
 
   const editHref = state.duplicateMatchId
@@ -202,6 +216,8 @@ export function NewMatchForm({
         notes: v.notes,
       }).toString()}`
     : null;
+
+  if (kind === null) return <KindChooser onPick={setKind} />;
 
   return (
     <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] xl:gap-14">
@@ -234,6 +250,28 @@ export function NewMatchForm({
         className="grid min-w-0 grid-cols-1 gap-7"
       >
         <div>
+          {!edit && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-[var(--r-md)] border border-line bg-surface py-1 pl-3 pr-1">
+              <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-fg">
+                {repeating ? (
+                  <RepeatIcon className="h-4 w-4 shrink-0 text-accent" />
+                ) : (
+                  <CalendarIcon className="h-4 w-4 shrink-0 text-accent" />
+                )}
+                <span className="truncate">{repeating ? "Repeating match" : "One match"}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setKind(null);
+                  setStep(1);
+                }}
+                className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-semibold text-accent-strong"
+              >
+                Change
+              </button>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-3">
             <p className="pl-eyebrow">Step {step} of 2</p>
             <p className="text-sm font-medium text-fg-2">{step === 1 ? "When and where" : "The match"}</p>
@@ -301,8 +339,38 @@ export function NewMatchForm({
 
         {/* Los dos pasos permanecen montados para que ambos viajen en el formulario. */}
         <div className={step === 1 ? "grid grid-cols-1 gap-6" : "hidden"}>
+          {repeating && (
+            <fieldset className="grid min-w-0 gap-2.5">
+              <legend className="mb-1 text-sm font-medium text-fg-2">How often</legend>
+              <div className="grid grid-cols-3 gap-1 rounded-[var(--r-md)] border border-line bg-surface p-1">
+                {REPEAT_OPTIONS.map((o) => {
+                  const id = `repeat-${o.value}`;
+                  return (
+                    <span key={id} className="min-w-0">
+                      <input
+                        type="radio"
+                        name="repeat"
+                        value={o.value}
+                        id={id}
+                        className="peer sr-only"
+                        checked={repeat === o.value}
+                        onChange={() => setRepeat(o.value)}
+                      />
+                      <label
+                        htmlFor={id}
+                        className="flex min-h-11 cursor-pointer select-none items-center justify-center rounded-[calc(var(--r-md)-4px)] px-1.5 text-center text-sm font-medium leading-tight text-fg-2 transition-[background-color,color] duration-200 peer-checked:bg-accent peer-checked:font-semibold peer-checked:text-accent-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+                      >
+                        {o.label}
+                      </label>
+                    </span>
+                  );
+                })}
+              </div>
+              {server.repeat && <p className="text-[13px] font-medium text-danger">{server.repeat}</p>}
+            </fieldset>
+          )}
           <TextField
-            label="Date"
+            label={repeating ? "First match" : "Date"}
             name="date"
             type="date"
             min={today}
@@ -330,6 +398,32 @@ export function NewMatchForm({
               error={err("duration")}
             />
           </div>
+          {repeating && (
+            <div className="grid min-w-0 gap-4 rounded-[var(--r-lg)] border border-line bg-surface p-4">
+              <p className="flex items-start gap-2.5 text-[15px] font-semibold leading-snug text-fg" aria-live="polite">
+                <RepeatIcon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-accent" />
+                {repeatText ?? "Pick the first match date to see the schedule."}
+              </p>
+              <TextField
+                label="Last match"
+                name="until"
+                type="date"
+                tag="optional"
+                min={v.date || today}
+                value={until}
+                onChange={(e) => {
+                  setUntil(e.target.value);
+                  setUntilError(null);
+                }}
+                hint="Leave it empty to keep going until you stop it."
+                error={untilError ?? server.until}
+              />
+              <p className="text-[13px] leading-relaxed text-muted">
+                We post the next 4 weeks and add each new date automatically. Once a keeper plays one, you can invite them
+                back for the rest.
+              </p>
+            </div>
+          )}
           <div className="grid gap-3">
             <Field
               label="Pitch name or address"
@@ -420,6 +514,12 @@ export function NewMatchForm({
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold text-fg">{preview.address ?? "Pitch to be confirmed"}</p>
               <p className="text-sm text-muted">{timeText}</p>
+              {repeatText && (
+                <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-accent-strong">
+                  <RepeatIcon className="h-3.5 w-3.5" />
+                  {repeatText}
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -552,10 +652,11 @@ export function NewMatchForm({
               <p className="rounded-[var(--r-md)] bg-surface px-4 py-3 text-[13px] leading-relaxed text-muted">
                 Saving keeps this same match. If you change the date, pitch, format, budget or other details, the keepers who
                 applied and nearby keepers get an email about the update. Changing only the notes doesn&apos;t email anyone.
+                {edit.inSeries && " This only changes this date: the other dates of the repeating match stay as they are."}
               </p>
             )}
             <SubmitButton pending={pending} pendingLabel={edit ? "Saving…" : "Posting…"}>
-              {edit ? "Save changes" : "Post match"}
+              {edit ? "Save changes" : repeating ? "Post repeating match" : "Post match"}
             </SubmitButton>
             {edit ? (
               <Link
@@ -591,10 +692,81 @@ export function NewMatchForm({
             </div>
           </div>
           <p className="pl-prose mt-4 max-w-[26rem] text-[15px]">
-            Keepers nearby see this card, then apply with their own rate. You compare them and pick one.
+            {repeating
+              ? "Each date shows up as its own match. Keepers apply with their own rate, and you pick one for each date."
+              : "Keepers nearby see this card, then apply with their own rate. You compare them and pick one."}
           </p>
         </div>
       </aside>
     </div>
+  );
+}
+
+const KINDS = [
+  {
+    value: "single",
+    icon: CalendarIcon,
+    title: "One match",
+    body: "A single game on one date. Keepers apply and you pick one.",
+    example: "A friendly, a cup game, a one-off booking",
+  },
+  {
+    value: "repeat",
+    icon: RepeatIcon,
+    title: "Repeating match",
+    body: "Same pitch and time every week, every 2 weeks or every 4 weeks. We post each date for you.",
+    example: "A league night, a regular Monday kickabout",
+  },
+] as const;
+
+/** Primera pantalla de "Post a match": partido suelto o recurrente. Lo elegido cambia el formulario. */
+function KindChooser({ onPick }: { onPick: (kind: "single" | "repeat") => void }) {
+  return (
+    <section aria-labelledby="kind-title" className="grid max-w-[46rem] gap-4">
+      <h2 id="kind-title" className="pl-display text-fg [font-size:var(--t-xl)]">
+        What are you posting?
+      </h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {KINDS.map((k) => {
+          const Icon = k.icon;
+          return (
+            <button
+              key={k.value}
+              type="button"
+              onClick={() => onPick(k.value)}
+              className="pl-surface group relative flex select-none items-center gap-4 overflow-hidden rounded-[var(--r-xl)] p-4 text-left transition-[border-color,transform] duration-200 [touch-action:manipulation] hover:!border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98] sm:min-h-[13rem] sm:flex-col sm:items-start sm:gap-0 sm:p-6"
+            >
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -right-10 -top-14 h-36 w-36 rounded-full bg-accent opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-[0.14]"
+              />
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[var(--r-md)] bg-accent-soft text-accent-strong">
+                <Icon className="h-6 w-6" />
+              </span>
+              <span className="min-w-0 flex-1 sm:flex-none">
+                <span className="pl-display block text-fg [font-size:var(--t-lg)] sm:mt-4 sm:[font-size:var(--t-xl)]">{k.title}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-fg-2 sm:mt-1.5 sm:text-[15px]">{k.body}</span>
+              </span>
+              <ArrowRightIcon className="h-5 w-5 shrink-0 text-accent sm:hidden" />
+              <span aria-hidden className="mt-4 hidden gap-1.5 sm:flex">
+                {(k.value === "repeat" ? [1, 0.7, 0.45, 0.25] : [1]).map((o) => (
+                  <span
+                    key={o}
+                    style={{ opacity: o }}
+                    className="grid h-9 w-9 place-items-center rounded-[var(--r-sm)] bg-accent-soft font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-accent-strong"
+                  >
+                    {k.value === "repeat" ? "Mon" : "Sat"}
+                  </span>
+                ))}
+              </span>
+              <span className="mt-auto hidden w-full items-end justify-between gap-3 pt-4 sm:flex">
+                <span className="text-[13px] text-muted">{k.example}</span>
+                <ArrowRightIcon className="h-5 w-5 shrink-0 text-accent transition-transform duration-200 group-hover:translate-x-0.5" />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

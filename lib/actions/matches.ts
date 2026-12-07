@@ -10,24 +10,11 @@ import { isKeepersNeeded } from "@/lib/slots";
 import { AGE_RANGES, isAgeRange } from "@/lib/profile";
 import { isSamePlace } from "@/lib/match-duplicates";
 import { diffMatch, updateKind, type MatchSnapshot } from "@/lib/match-changes";
+import { cancelOwnOpenMatch } from "@/lib/match-cancel";
+import { isRepeatWeeks, MAX_ACTIVE_SERIES } from "@/lib/recurrence";
+import { fillSeries, type SeriesRow } from "@/lib/series";
 import { defer } from "@/lib/email/booking-emails";
-import { notifyMatchCancelled, notifyMatchUpdated } from "@/lib/email/match-updates";
-
-type Supabase = Awaited<ReturnType<typeof createClient>>;
-
-/** Cancela (no borra) un partido abierto propio y avisa a los porteros con candidatura pendiente. Devuelve el error, si lo hay. */
-async function cancelOwnOpenMatch(supabase: Supabase, matchId: string): Promise<string | null> {
-  // Se leen antes: al cancelar, las candidaturas pendientes pasan a rechazadas.
-  const { data: pending } = await supabase.from("applications").select("goalkeeper_id").eq("match_id", matchId).eq("status", "pending");
-  const { error } = await supabase.rpc("cancel_open_match", { p_match_id: matchId });
-  if (error) {
-    console.error("cancel_open_match failed", error);
-    return error.message;
-  }
-  const keeperIds = (pending ?? []).map((a) => a.goalkeeper_id as string);
-  if (keeperIds.length > 0) defer(() => notifyMatchCancelled(matchId, keeperIds));
-  return null;
-}
+import { notifyMatchUpdated } from "@/lib/email/match-updates";
 
 /** Cancelar un partido propio abierto y sin portero reservado; queda en el historial como cancelado. */
 export async function cancelMatchAction(matchId: string): Promise<{ error: string | null }> {
@@ -55,7 +42,7 @@ export type MatchActionState = {
   /** Partido abierto que ya cubre esta hora y lugar, para enlazarlo desde el formulario. */
   duplicateMatchId?: string;
   fieldErrors?: Partial<
-    Record<"date" | "startTime" | "duration" | "address" | "format" | "surface" | "keepers" | "budget" | "notes" | "prefAgeMax", string>
+    Record<"date" | "startTime" | "duration" | "address" | "format" | "surface" | "keepers" | "budget" | "notes" | "prefAgeMax" | "repeat" | "until", string>
   >;
 };
 
@@ -164,6 +151,29 @@ export async function createMatchAction(
   const { startsIso, endsIso, address, lat, lng, format, surface, keepersNeeded, level, budget, prefAgeMin, prefAgeMax, notes } = parsed.v;
   const text = (k: string) => String(formData.get(k) ?? "").trim();
 
+  const repeatRaw = text("repeat");
+  const repeatWeeks = repeatRaw ? Number(repeatRaw) : null;
+  const until = repeatWeeks ? text("until") || null : null;
+  if (repeatWeeks !== null && !isRepeatWeeks(repeatWeeks)) {
+    return { error: "Check the highlighted fields.", fieldErrors: { repeat: "Choose how often it repeats." } };
+  }
+  if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < text("date"))) {
+    return { error: "Check the highlighted fields.", fieldErrors: { until: "The last date can't be before the first match." } };
+  }
+  if (repeatWeeks) {
+    const { count } = await supabase
+      .from("match_series")
+      .select("id", { count: "exact", head: true })
+      .eq("created_by", user.id)
+      .eq("active", true);
+    if ((count ?? 0) >= MAX_ACTIVE_SERIES) {
+      return {
+        error: `You already have ${MAX_ACTIVE_SERIES} repeating matches. Stop one from its match page before adding another.`,
+        fieldErrors: { repeat: `Up to ${MAX_ACTIVE_SERIES} repeating matches at a time.` },
+      };
+    }
+  }
+
   // Puede tener varios partidos abiertos, pero no el mismo dos veces: mismo usuario, hora y lugar.
   // Si lo que quiere es cambiar el partido (p. ej. subir el presupuesto), puede cancelar el anterior y publicar este.
   const { data: sameTime } = await supabase
@@ -201,6 +211,40 @@ export async function createMatchAction(
     .limit(1)
     .maybeSingle();
 
+  // Partido recurrente: primero la serie, y esta primera fecha ya cuelga de ella.
+  let series: SeriesRow | null = null;
+  if (repeatWeeks) {
+    const { data, error: seriesError } = await supabase
+      .from("match_series")
+      .insert({
+        created_by: user.id,
+        team_id: team?.id ?? null,
+        interval_weeks: repeatWeeks,
+        first_date: text("date"),
+        start_time: text("startTime"),
+        duration_minutes: Math.round((Date.parse(endsIso) - Date.parse(startsIso)) / 60_000),
+        ends_on: until,
+        address,
+        lat,
+        lng,
+        format,
+        surface,
+        level,
+        budget_suggested: budget,
+        keepers_needed: keepersNeeded,
+        pref_age_min: prefAgeMin,
+        pref_age_max: prefAgeMax,
+        notes,
+      })
+      .select("*")
+      .single();
+    if (seriesError || !data) {
+      console.error("createMatchAction series insert failed", seriesError);
+      return { error: "We couldn't post your match. Please try again." };
+    }
+    series = data as SeriesRow;
+  }
+
   const { data: created, error } = await supabase
     .from("matches")
     .insert({
@@ -220,18 +264,20 @@ export async function createMatchAction(
       pref_age_min: prefAgeMin,
       pref_age_max: prefAgeMax,
       notes,
+      ...(series ? { series_id: series.id, series_slot: startsIso, repeat_weeks: series.interval_weeks } : {}),
     })
     .select("id")
     .single();
 
-  // 23505: el índice único de db/duplicate-matches.sql frena el doble envío simultáneo.
-  if (error?.code === "23505") {
-    return { error: "You already have an open match at this pitch and time." };
-  }
   if (error || !created) {
+    if (series) await supabase.from("match_series").delete().eq("id", series.id);
+    // 23505: el índice único de db/duplicate-matches.sql frena el doble envío simultáneo.
+    if (error?.code === "23505") return { error: "You already have an open match at this pitch and time." };
     console.error("createMatchAction failed", error);
     return { error: "We couldn't post your match. Please try again." };
   }
+
+  if (series) await fillSeries(supabase, series);
 
   redirect(`/matches/${created.id}?posted=1`);
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { longDate, moneyPence, splitAddress, timeRange } from "@/lib/format";
+import { longDate, money, moneyPence, splitAddress, timeRange } from "@/lib/format";
 import { appUrl } from "@/lib/payments/app-url";
 import { getPaymentMode } from "@/lib/payments/mode";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,6 +32,72 @@ export async function notifyNewApplication(applicationId: string) {
     dedupe: `application:${a.id}:received`,
     data: { keeperName: keeper.name, rate: moneyPence(Math.round(Number(a.rate) * 100)), pitch: pitchOf(match), when: whenOf(match), matchUrl: `${appUrl()}/matches/${a.match_id}` },
   });
+}
+
+/** El equipo invitó a su portero habitual: un solo email con todas las fechas nuevas. */
+export async function notifyKeeperInvited(keeperId: string, matchIds: string[]) {
+  if (matchIds.length === 0) return;
+  const admin = createAdminClient();
+  const { data: rows } = await admin
+    .from("matches")
+    .select("id, created_by, address, starts_at, ends_at")
+    .in("id", matchIds)
+    .order("starts_at", { ascending: true });
+  const matches = (rows ?? []) as (MatchRow & { id: string })[];
+  const first = matches[0];
+  if (!first) return;
+
+  const [{ data: invite }, { data: team }] = await Promise.all([
+    admin.from("match_invites").select("rate").eq("match_id", first.id).eq("goalkeeper_id", keeperId).maybeSingle(),
+    admin.from("teams").select("name").eq("owner_id", first.created_by).order("created_at", { ascending: true }).limit(1).maybeSingle(),
+  ]);
+  const [owner, keeper] = await Promise.all([partyOf(first.created_by, "Your team", team?.name), partyOf(keeperId, "Keeper")]);
+  if (!keeper.email) return;
+  await queueEmail({
+    template: "keeper_invited",
+    toEmail: keeper.email,
+    toUserId: keeper.id,
+    dedupe: `invite:${keeperId}:${first.id}:${matches.length}`,
+    data: {
+      teamName: owner.name,
+      pitch: pitchOf(first),
+      dates: matches.map(whenOf),
+      rate: money(invite?.rate) ?? "the same rate",
+      matchUrl: `${appUrl()}/matches/${first.id}`,
+    },
+  });
+}
+
+/** El portero respondió a la invitación: el equipo sabe si tiene que confirmar o buscar a otro. */
+export async function notifyInviteResponse(inviteId: string) {
+  const { data: inv } = await createAdminClient()
+    .from("match_invites")
+    .select("id, goalkeeper_id, rate, status, match_id, matches(created_by, address, starts_at, ends_at)")
+    .eq("id", inviteId)
+    .maybeSingle();
+  const match = (inv?.matches ?? null) as MatchRow | null;
+  if (!inv || !match) return;
+
+  const [team, keeper] = await Promise.all([partyOf(match.created_by, "The team"), partyOf(inv.goalkeeper_id, "Your keeper")]);
+  if (!team.email) return;
+  const base = { keeperName: keeper.name, pitch: pitchOf(match), when: whenOf(match), matchUrl: `${appUrl()}/matches/${inv.match_id}` };
+  if (inv.status === "accepted") {
+    await queueEmail({
+      template: "invite_accepted_team",
+      toEmail: team.email,
+      toUserId: team.id,
+      dedupe: `invite:${inv.id}:accepted`,
+      data: { ...base, rate: money(inv.rate) ?? "the same rate" },
+    });
+  } else if (inv.status === "declined") {
+    await queueEmail({
+      template: "invite_declined_team",
+      toEmail: team.email,
+      toUserId: team.id,
+      dedupe: `invite:${inv.id}:declined`,
+      data: base,
+    });
+  }
 }
 
 /** Reserva pagada: los candidatos que quedaron descartados saben que el equipo eligió a otro. */

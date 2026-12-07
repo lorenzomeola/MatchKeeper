@@ -14,6 +14,8 @@ import {
   uniqueIndex,
   index,
   check,
+  date,
+  time,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -123,6 +125,46 @@ export const teamMembers = pgTable(
   (t) => [primaryKey({ columns: [t.teamId, t.profileId] })],
 );
 
+// Partido recurrente: plantilla que publica las fechas de las próximas 4 semanas (db/recurring-matches.sql).
+export const matchSeries = pgTable(
+  "match_series",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    intervalWeeks: smallint("interval_weeks").notNull(),
+    // Fecha y hora de pared de Londres.
+    firstDate: date("first_date").notNull(),
+    startTime: time("start_time").notNull(),
+    durationMinutes: smallint("duration_minutes").notNull(),
+    endsOn: date("ends_on"),
+    address: text("address").notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lng: doublePrecision("lng").notNull(),
+    format: smallint("format"),
+    surface: text("surface"),
+    level: text("level"),
+    budgetSuggested: numeric("budget_suggested", { precision: 10, scale: 2 }),
+    keepersNeeded: smallint("keepers_needed").notNull().default(1),
+    prefAgeMin: text("pref_age_min"),
+    prefAgeMax: text("pref_age_max"),
+    notes: text("notes"),
+    regularKeeperId: uuid("regular_keeper_id").references(() => profiles.id, { onDelete: "set null" }),
+    regularRate: numeric("regular_rate", { precision: 10, scale: 2 }),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check("match_series_interval_check", sql`${t.intervalWeeks} in (1, 2, 4)`),
+    check("match_series_keepers_check", sql`${t.keepersNeeded} in (1, 2)`),
+    index("match_series_created_by_idx").on(t.createdBy),
+  ],
+);
+
 export const matches = pgTable("matches", {
   id: uuid("id").primaryKey().defaultRandom(),
   createdBy: uuid("created_by")
@@ -151,11 +193,43 @@ export const matches = pgTable("matches", {
   // Última vez que el dueño vio los porteros que aplicaron; lo posterior cuenta como nuevo.
   applicationsSeenAt: timestamp("applications_seen_at", { withTimezone: true }),
   status: matchStatus("status").notNull().default("open"),
+  seriesId: uuid("series_id").references(() => matchSeries.id, { onDelete: "set null" }),
+  // Hora prevista por la serie; no cambia al editar, así una fecha movida o cancelada no se vuelve a crear.
+  seriesSlot: timestamp("series_slot", { withTimezone: true }),
+  repeatWeeks: smallint("repeat_weeks"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
 },
-(t) => [check("matches_keepers_needed_chk", sql`${t.keepersNeeded} in (1, 2)`)],
+(t) => [
+  check("matches_keepers_needed_chk", sql`${t.keepersNeeded} in (1, 2)`),
+  uniqueIndex("matches_series_slot_uq").on(t.seriesId, t.seriesSlot),
+],
+);
+
+// El equipo invita a su portero habitual a una fecha; él confirma y queda como candidatura normal.
+export const matchInvites = pgTable(
+  "match_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    goalkeeperId: uuid("goalkeeper_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    rate: numeric("rate", { precision: 10, scale: 2 }).notNull(),
+    // pending | accepted | declined | cancelled
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("match_invites_match_keeper_uq").on(t.matchId, t.goalkeeperId),
+    index("match_invites_keeper_idx").on(t.goalkeeperId, t.status),
+  ],
 );
 
 export const applications = pgTable(
