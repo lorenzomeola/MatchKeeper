@@ -103,6 +103,25 @@ export async function signUpAction(
   return { error: null, checkEmail: true, values };
 }
 
+/** Reenvía el enlace de confirmación. Para un correo ya confirmado o inexistente responde igual, así no revela quién tiene cuenta. */
+export async function resendConfirmationAction(email: string): Promise<{ ok: boolean }> {
+  const address = email.trim();
+  if (!address) return { ok: false };
+
+  const supabase = await createClient();
+  const origin = await getOrigin();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: address,
+    options: { emailRedirectTo: `${origin}/auth/callback` },
+  });
+  if (error) {
+    console.error("resendConfirmationAction failed", { code: error.code, status: error.status });
+    return { ok: false };
+  }
+  return { ok: true };
+}
+
 export async function loginAction(
   _prevState: AuthActionState,
   formData: FormData,

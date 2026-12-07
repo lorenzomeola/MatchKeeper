@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { signUpAction, type AuthActionState } from "@/lib/actions/auth";
+import { signUpAction, resendConfirmationAction, type AuthActionState } from "@/lib/actions/auth";
+import { webmailFor } from "@/lib/mail-provider";
+import { CtaAction, CtaLink } from "@/components/platform/cta-button";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 import { trackGaEvent } from "@/lib/google-analytics";
 import { FormError, PasswordField, SelectField, SubmitButton, TextField } from "@/components/platform/form-fields";
@@ -58,6 +60,8 @@ export function SignupForm({ role, initialCategory = null }: { role: Role; initi
   const copy = COPY[role];
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
   const [category, setCategory] = useState<Category | null>(initialCategory);
+  // Respuesta de la que el usuario ya salió con "Wrong email?"; un envío nuevo trae otra respuesta.
+  const [dismissed, setDismissed] = useState<AuthActionState | null>(null);
   const registrationTracked = useRef(false);
 
   // Cuenta creada (falta confirmar el email): conversión para los anuncios de Meta. Sin consentimiento no se envía nada.
@@ -68,26 +72,8 @@ export function SignupForm({ role, initialCategory = null }: { role: Role; initi
     trackGaEvent("sign_up", { method: "email", role, category: category ?? "unset" });
   }, [state.checkEmail, role, category]);
 
-  if (state.checkEmail) {
-    return (
-      <div role="status">
-        <span className="grid h-12 w-12 place-items-center rounded-[var(--r-md)] bg-accent-soft text-accent">
-          <ChatIcon className="h-6 w-6" />
-        </span>
-        <h1 className="pl-display mt-6 text-fg [font-size:var(--t-4xl)]">Check your email</h1>
-        <p className="pl-prose mt-3 [font-size:var(--t-base)]">
-          We sent a confirmation link to{" "}
-          <strong className="font-semibold text-fg">{state.values?.email}</strong>. {copy.afterEmail}
-        </p>
-        <p className="mt-6 text-sm text-muted">
-          Nothing after a few minutes? Check your spam folder. Already confirmed?{" "}
-          <Link href="/login" className="pl-focus font-semibold text-accent-strong underline underline-offset-4">
-            Log in
-          </Link>
-          .
-        </p>
-      </div>
-    );
+  if (state.checkEmail && dismissed !== state) {
+    return <CheckEmail email={state.values?.email ?? ""} afterEmail={copy.afterEmail} onWrongEmail={() => setDismissed(state)} />;
   }
 
   return (
@@ -236,6 +222,78 @@ export function SignupForm({ role, initialCategory = null }: { role: Role; initi
           </Link>
         </p>
       </div>
+    </div>
+  );
+}
+
+// Supabase solo deja reenviar el enlace una vez por minuto.
+const RESEND_COOLDOWN_SECONDS = 60;
+
+function CheckEmail({ email, afterEmail, onWrongEmail }: { email: string; afterEmail: string; onWrongEmail: () => void }) {
+  const webmail = webmailFor(email);
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  async function resend() {
+    setStatus("sending");
+    const { ok } = await resendConfirmationAction(email);
+    setStatus(ok ? "sent" : "error");
+    setCooldown(RESEND_COOLDOWN_SECONDS);
+  }
+
+  return (
+    <div role="status">
+      <span className="grid h-12 w-12 place-items-center rounded-[var(--r-md)] bg-accent-soft text-accent">
+        <ChatIcon className="h-6 w-6" />
+      </span>
+      <h1 className="pl-display mt-6 text-fg [font-size:var(--t-4xl)]">Check your email</h1>
+      <p className="pl-prose mt-3 [font-size:var(--t-base)]">
+        We sent a confirmation link to <strong className="font-semibold text-fg">{email}</strong>. {afterEmail}
+      </p>
+
+      <div className="mt-6 grid grid-cols-1 gap-3">
+        {webmail && (
+          <CtaLink href={webmail.href} target="_blank" rel="noopener noreferrer" size="md" className="w-full">
+            Open {webmail.label}
+          </CtaLink>
+        )}
+        <CtaAction
+          variant="secondary"
+          size="md"
+          className="w-full"
+          disabled={status === "sending" || cooldown > 0}
+          onClick={resend}
+        >
+          {status === "sending" ? "Sending…" : cooldown > 0 ? `Resend email in ${cooldown}s` : "Resend email"}
+        </CtaAction>
+      </div>
+
+      {status === "sent" && <p className="mt-3 text-sm text-fg-2">Sent again. Check your inbox and your spam folder.</p>}
+      {status === "error" && <p className="mt-3 text-sm text-danger">We couldn&apos;t send it. Wait a minute and try again.</p>}
+
+      <p className="mt-6 text-sm text-muted">
+        Wrong email address?{" "}
+        <button
+          type="button"
+          onClick={onWrongEmail}
+          className="pl-focus inline-flex min-h-11 items-center font-semibold text-accent-strong underline underline-offset-4"
+        >
+          Use a different one
+        </button>
+      </p>
+      <p className="text-sm text-muted">
+        Already confirmed?{" "}
+        <Link href="/login" className="pl-focus font-semibold text-accent-strong underline underline-offset-4">
+          Log in
+        </Link>
+        .
+      </p>
     </div>
   );
 }
