@@ -20,7 +20,9 @@ import {
   GA_ID,
   grantGoogleAnalytics,
   loadGoogleAnalytics,
+  parseSignupLink,
   revokeGoogleAnalytics,
+  trackGaEvent,
   trackGaPageView,
 } from "@/lib/google-analytics";
 
@@ -93,6 +95,26 @@ export function MetaPixel() {
     if (GA_ID) trackGaPageView(pathname);
   }, [enabled, consent, pathname]);
 
+  // Clics en los CTA hacia el registro; no cuenta los enlaces entre pantallas de registro.
+  useEffect(() => {
+    if (!enabled || !GA_ID || consent !== "granted" || pathname.startsWith("/signup")) return;
+    const onClick = (event: MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest?.("a[href]");
+      if (!anchor) return;
+      const link = parseSignupLink(anchor.getAttribute("href") ?? "", window.location.origin);
+      if (!link) return;
+      const index = Array.from(document.querySelectorAll('a[href^="/signup"]')).indexOf(anchor) + 1;
+      trackGaEvent("cta_click", {
+        role: link.role ?? "unknown",
+        category: link.category ?? "unset",
+        cta_text: (anchor.textContent ?? "").trim().slice(0, 60),
+        cta_index: index,
+        landing: pathname,
+      });
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [enabled, consent, pathname]);
   useEffect(() => {
     const open = () => setSettingsOpen(true);
     window.addEventListener(COOKIE_SETTINGS_EVENT, open);

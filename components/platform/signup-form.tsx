@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signUpAction, type AuthActionState } from "@/lib/actions/auth";
 import { trackMetaEvent } from "@/lib/meta-pixel";
+import { trackGaEvent } from "@/lib/google-analytics";
 import { FormError, PasswordField, SelectField, SubmitButton, TextField } from "@/components/platform/form-fields";
 import { ArrowRightIcon, ChatIcon } from "@/components/platform/icons";
 import { CATEGORIES, CATEGORY_COPY, CITY_OPTIONS, DEFAULT_CITY, type Category, type Role } from "@/lib/profile";
@@ -64,7 +65,8 @@ export function SignupForm({ role, initialCategory = null }: { role: Role; initi
     if (!state.checkEmail || registrationTracked.current) return;
     registrationTracked.current = true;
     trackMetaEvent("CompleteRegistration", { content_name: role });
-  }, [state.checkEmail, role]);
+    trackGaEvent("sign_up", { method: "email", role, category: category ?? "unset" });
+  }, [state.checkEmail, role, category]);
 
   if (state.checkEmail) {
     return (
