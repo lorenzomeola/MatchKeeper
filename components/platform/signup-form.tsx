@@ -121,7 +121,24 @@ export function SignupForm({ role, initialCategory = null }: { role: Role; initi
           </button>
         </p>
 
-        {state.error && <FormError>{state.error}</FormError>}
+        {state.error && (
+          <FormError>
+            {state.error}
+            {state.existingAccount && (
+              <>
+                {" "}
+                <Link href="/login" className="pl-focus font-semibold underline underline-offset-4">
+                  Log in
+                </Link>{" "}
+                or{" "}
+                <Link href="/forgot-password" className="pl-focus font-semibold underline underline-offset-4">
+                  reset your password
+                </Link>
+                .
+              </>
+            )}
+          </FormError>
+        )}
 
         <TextField
           label={copy.nameLabel}
