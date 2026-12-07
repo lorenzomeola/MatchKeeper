@@ -18,6 +18,8 @@ type GaWindow = Window & {
   gtag?: (...args: unknown[]) => void;
 } & Record<string, unknown>;
 
+const gaWindow = () => window as unknown as GaWindow;
+
 /** Cookies propias de GA4: `_ga` y `_ga_<ID sin "G-">`. */
 export function gaCookieNames(id: string): string[] {
   return ["_ga", `_ga_${id.replace(/^G-/, "")}`];
@@ -25,7 +27,7 @@ export function gaCookieNames(id: string): string[] {
 
 /** Snippet oficial de gtag.js tipado. Idempotente. */
 export function loadGoogleAnalytics(id: string) {
-  const w = window as GaWindow;
+  const w = gaWindow();
   if (w.gtag) {
     w[`ga-disable-${id}`] = false;
     return;
@@ -49,7 +51,7 @@ export function loadGoogleAnalytics(id: string) {
 }
 
 export function trackGaPageView(path: string) {
-  (window as GaWindow).gtag?.("event", "page_view", {
+  gaWindow().gtag?.("event", "page_view", {
     page_path: path,
     page_location: window.location.href,
     page_title: document.title,
@@ -57,12 +59,12 @@ export function trackGaPageView(path: string) {
 }
 
 export function grantGoogleAnalytics(id: string) {
-  (window as GaWindow)[`ga-disable-${id}`] = false;
+  gaWindow()[`ga-disable-${id}`] = false;
 }
 
 /** Al retirar el consentimiento: GA deja de enviar y se borran sus cookies. */
 export function revokeGoogleAnalytics(id: string) {
-  (window as GaWindow)[`ga-disable-${id}`] = true;
+  gaWindow()[`ga-disable-${id}`] = true;
   const domains = cookieDomainsFor(window.location.hostname);
   for (const name of gaCookieNames(id)) {
     document.cookie = `${name}=; Max-Age=0; path=/`;
