@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import type { Area } from "@/lib/coverage";
 import { notifyAdminNewKeeper } from "@/lib/email/admin-emails";
 import { defer } from "@/lib/email/booking-emails";
 import { normalizeInstagram } from "@/lib/instagram";
@@ -74,4 +75,10 @@ export async function getOrCreateProfile(supabase: Client, user: User) {
 export async function loadMyContact(supabase: Client, userId: string): Promise<{ phone: string | null; instagram: string | null }> {
   const { data } = await supabase.from("profile_contacts").select("phone, instagram").eq("profile_id", userId).maybeSingle();
   return { phone: data?.phone ?? null, instagram: data?.instagram ?? null };
+}
+
+/** Zona preferida propia (keeper_areas, privada). Null si no hay o si la tabla aún no existe. */
+export async function loadMyArea(supabase: Client, userId: string): Promise<Area | null> {
+  const { data } = await supabase.from("keeper_areas").select("lat, lng, radius_km").eq("profile_id", userId).maybeSingle();
+  return data ? { lat: data.lat, lng: data.lng, radiusKm: data.radius_km } : null;
 }

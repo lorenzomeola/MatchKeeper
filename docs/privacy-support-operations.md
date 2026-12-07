@@ -30,7 +30,7 @@ Do not commit request contents, email addresses, exports, credentials or identit
 - Inventory the account's Auth details and profile; teams/memberships; matches; applications;
   bookings and booking events; messages/read markers; reviews; blocks; reports; strikes;
   private photo paths and avatar files; goalkeeper clips (`keeper-videos/<uuid>/`); mobile and
-  Instagram (`profile_contacts`); email outbox entries; support correspondence.
+  Instagram (`profile_contacts`); goalkeeper preferred area (`keeper_areas`); email outbox entries; support correspondence.
 - Include payment/account/dispute/debt records only if the account actually has them. The free
   beta must not be described as using Stripe payments.
 - Search both structured IDs and relevant free-text/payload fields; email outbox payloads,
@@ -69,7 +69,8 @@ in Users and a banner on the user's page. The one-month deadline starts at `requ
 - Remove in-scope avatar, check-in and goalkeeper clip files through the Storage API or dashboard,
   not by deleting `storage.objects` metadata with SQL. Review the user's whole avatar and
   `keeper-videos/<uuid>/` folders, not just the current URL: previous uploads can remain there.
-  Delete the `profile_contacts` row (mobile, Instagram); it cascades with the profile but must
+  Delete the `profile_contacts` row (mobile, Instagram) and the `keeper_areas` row (preferred area);
+  both cascade with the profile but must
   not be left behind by a partial erasure.
 - If access must be withdrawn before erasure finishes, use supported Supabase Auth administrative
   controls for sign-in/session restriction and verify their effect; existing JWTs may remain

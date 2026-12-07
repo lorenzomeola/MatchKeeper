@@ -38,6 +38,11 @@ export function KeeperReviewCard({ p, requests = [] }: { p: AdminProfile; reques
             <li className="rounded-[var(--r-xs)] bg-surface-2 px-2 py-1 text-xs font-medium text-fg-2">
               Profile {rating.tier} · {rating.percent}%
             </li>
+            {p.area_km !== undefined && (
+              <li className={`rounded-[var(--r-xs)] bg-surface-2 px-2 py-1 text-xs font-medium ${p.area_km == null ? "text-warning" : "text-fg-2"}`}>
+                {p.area_km == null ? "No area set" : `Area ${p.area_km} km`}
+              </li>
+            )}
           </ul>
         </div>
       </div>

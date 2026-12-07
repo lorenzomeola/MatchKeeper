@@ -8,7 +8,7 @@ import { LogOutIcon } from "@/components/platform/icons";
 import { signOutAction } from "@/lib/actions/auth";
 import { ProfileForm } from "@/components/platform/profile-form";
 import { valuesFromRow, type Role } from "@/lib/profile";
-import { getOrCreateProfile, loadMyContact } from "@/lib/profile-ensure";
+import { getOrCreateProfile, loadMyArea, loadMyContact } from "@/lib/profile-ensure";
 import { loadKeeperVideos } from "@/lib/data/keeper-videos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,6 +39,7 @@ export default async function ProfilePage() {
   }
   const contact = await loadMyContact(supabase, user.id);
   const videos = role === "goalkeeper" ? await loadKeeperVideos(user.id) : [];
+  const area = role === "goalkeeper" ? await loadMyArea(supabase, user.id) : null;
   const { data: deletion } = await supabase.from("deletion_requests").select("requested_at").eq("profile_id", user.id).maybeSingle();
 
   return (
@@ -60,7 +61,7 @@ export default async function ProfilePage() {
           See how teams view your profile
         </Link>
       )}
-      <ProfileForm role={role} userId={user.id} initial={valuesFromRow({ ...profile, ...contact }, teamName)} videos={videos} inShell />
+      <ProfileForm role={role} userId={user.id} initial={valuesFromRow({ ...profile, ...contact }, teamName)} videos={videos} area={area} inShell />
 
       {role === "goalkeeper" && <DigestToggle initial={profile.match_digest !== false} />}
 

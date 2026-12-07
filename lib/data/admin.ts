@@ -26,6 +26,8 @@ export type AdminProfile = {
   phone?: string | null;
   instagram?: string | null;
   deletion_requested_at?: string | null;
+  /** Radio de la zona preferida; null si el portero no la ha puesto. */
+  area_km?: number | null;
 };
 
 const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
@@ -124,7 +126,66 @@ export async function loadKeepers(tab: "pending" | "approved" | "all", q: string
     count(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "goalkeeper").eq("approved", true)),
     count(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "goalkeeper")),
   ]);
-  return { list: await withPhones(supabase, (data ?? []) as AdminProfile[]), counts: { pending, approved, all } };
+  const list = await withPhones(supabase, (data ?? []) as AdminProfile[]);
+  const { data: areas } = list.length
+    ? await supabase.from("keeper_areas").select("profile_id, radius_km").in("profile_id", list.map((p) => p.id))
+    : { data: [] };
+  const radius = new Map((areas ?? []).map((a) => [a.profile_id as string, a.radius_km as number]));
+  return { list: list.map((p) => ({ ...p, area_km: radius.get(p.id) ?? null })), counts: { pending, approved, all } };
+}
+
+export type CoverageKeeper = {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  approved: boolean;
+  category: string;
+  lat: number;
+  lng: number;
+  radiusKm: number;
+};
+
+/** Zonas preferidas de los porteros (keeper_areas, solo legible por admins) y cuántos aprobados la tienen. */
+export async function loadCoverage(category: "men" | "women" | "all", status: "approved" | "all") {
+  const supabase = await createClient();
+  let query = supabase
+    .from("keeper_areas")
+    .select("profile_id, lat, lng, radius_km, profiles!inner(display_name, avatar_url, approved, category, role)")
+    .eq("profiles.role", "goalkeeper");
+  if (status === "approved") query = query.eq("profiles.approved", true);
+  if (category !== "all") query = query.eq("profiles.category", category);
+
+  const [{ data }, approvedKeepers, approvedWithArea] = await Promise.all([
+    query,
+    count(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "goalkeeper").eq("approved", true)),
+    count(
+      supabase
+        .from("keeper_areas")
+        .select("profile_id, profiles!inner(approved, role)", { count: "exact", head: true })
+        .eq("profiles.role", "goalkeeper")
+        .eq("profiles.approved", true),
+    ),
+  ]);
+
+  type Row = {
+    profile_id: string;
+    lat: number;
+    lng: number;
+    radius_km: number;
+    profiles: { display_name: string; avatar_url: string | null; approved: boolean; category: string };
+  };
+  const keepers: CoverageKeeper[] = ((data ?? []) as unknown as Row[]).map((r) => ({
+    id: r.profile_id,
+    name: r.profiles.display_name,
+    avatarUrl: r.profiles.avatar_url,
+    approved: r.profiles.approved,
+    category: r.profiles.category,
+    lat: r.lat,
+    lng: r.lng,
+    radiusKm: r.radius_km,
+  }));
+  keepers.sort((a, b) => a.name.localeCompare(b.name));
+  return { keepers, approvedKeepers, approvedWithArea };
 }
 
 export type InfoRequest = { question: string; askedAt: string };

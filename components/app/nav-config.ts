@@ -61,6 +61,7 @@ const GOALKEEPER: NavItem[] = [
 const ADMIN: NavItem[] = [
   { href: "/admin", label: "Overview", icon: GridIcon, tab: true },
   { href: "/admin/goalkeepers", label: "Keepers", icon: ShieldCheckIcon, tab: true, badge: "pending" },
+  { href: "/admin/coverage", label: "Coverage", icon: MapIcon },
   { href: "/admin/inbox", label: "Inbox", icon: ChatIcon, tab: true, badge: "support" },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
   { href: "/admin/matches", label: "Matches", icon: ListIcon, tab: true },
