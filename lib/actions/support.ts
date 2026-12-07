@@ -5,6 +5,7 @@ import { defer } from "@/lib/email/booking-emails";
 import { cancelSupportNotice, notifySupportMessage } from "@/lib/email/support-emails";
 import type { SupportMessage } from "@/lib/data/support";
 import { firstName } from "@/lib/format";
+import { appUrl } from "@/lib/payments/app-url";
 import { createClient } from "@/lib/supabase/server";
 import { fillTemplate } from "@/lib/support-templates";
 
@@ -43,7 +44,7 @@ export async function markSupportReadAction(keeperId: string): Promise<{ error: 
   return { error: null };
 }
 
-/** El mismo mensaje a todos los porteros aprobados, o a todos los jugadores, cada uno en su hilo; {name} se cambia por su nombre. */
+/** El mismo mensaje a todos los porteros aprobados, o a todos los jugadores, cada uno en su hilo; {name}, {profileLink} y {browseLink} se rellenan aquí. */
 export async function broadcastSupportMessageAction(
   body: string,
   audience: "keeper" | "player",
@@ -67,7 +68,8 @@ export async function broadcastSupportMessageAction(
   if (error) return { error: "We couldn't load the recipients. Try again." };
   if (!keepers?.length) return { error: audience === "keeper" ? "There are no approved keepers yet." : "There are no players yet." };
 
-  const drafts = keepers.map((k) => ({ id: k.id, body: fillTemplate(text, { name: firstName(k.display_name) }) }));
+  const links = { profileLink: `${appUrl()}/profile`, browseLink: `${appUrl()}/map` };
+  const drafts = keepers.map((k) => ({ id: k.id, body: fillTemplate(text, { name: firstName(k.display_name), ...links }) }));
   if (drafts.some((d) => d.body.length > 1000)) return { error: "The message is too long once names are added. Keep it under 1000 characters." };
 
   const sent: { keeperId: string; messageId: string }[] = [];
