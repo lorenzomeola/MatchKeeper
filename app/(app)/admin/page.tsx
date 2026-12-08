@@ -124,9 +124,9 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
         {matchList.rows.length === 0 ? (
           <p className="pl-prose text-[15px]">{MATCH_EMPTY[tab]}</p>
         ) : (
-          <div className="grid gap-5">
+          <div className="grid grid-cols-1 gap-5">
             {groupByMonth(matchList.rows).map((g) => (
-              <div key={g.label}>
+              <div key={g.label} className="min-w-0">
                 <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">{g.label}</p>
                 <ul className="pl-surface divide-y divide-line overflow-hidden rounded-[var(--r-lg)]">
                   {g.rows.map((m) => {
