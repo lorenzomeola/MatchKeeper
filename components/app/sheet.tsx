@@ -49,9 +49,9 @@ export function Sheet({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-t-[var(--r-xl)] border border-line-strong bg-bg-2 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--shadow-4)] outline-none sm:rounded-[var(--r-xl)] sm:pb-5"
+        className="relative flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[var(--r-xl)] border border-line-strong bg-bg-2 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--shadow-4)] outline-none sm:rounded-[var(--r-xl)] sm:pb-5"
       >
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex shrink-0 items-center justify-between gap-4">
           <h2 className="pl-display text-fg [font-size:var(--t-xl)]">{title}</h2>
           <button
             type="button"
@@ -62,7 +62,7 @@ export function Sheet({
             <CloseIcon className="h-5 w-5" />
           </button>
         </div>
-        <div className="mt-4">{children}</div>
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       </div>
     </div>
   );
