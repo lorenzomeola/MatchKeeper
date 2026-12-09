@@ -18,7 +18,7 @@ export function DigestToggle({ initial }: { initial: boolean }) {
         toast(res.error, "error");
         return;
       }
-      toast(next ? "You'll get the weekly email." : "Weekly email turned off.");
+      toast(next ? "You'll get open match emails." : "Open match emails turned off.");
     });
   }
 
@@ -34,9 +34,9 @@ export function DigestToggle({ initial }: { initial: boolean }) {
           className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]"
         />
         <span>
-          <span className="block text-[15px] font-medium text-fg">Weekly open matches</span>
+          <span className="block text-[15px] font-medium text-fg">Open match emails</span>
           <span className="mt-0.5 block text-sm text-muted">
-            On Wednesdays, a short list of matches that still need a keeper and that you haven&apos;t applied to.
+            An email when a new match is posted in your category, and on Wednesdays a short list of matches that still need a keeper and that you haven&apos;t applied to.
           </span>
         </span>
       </label>

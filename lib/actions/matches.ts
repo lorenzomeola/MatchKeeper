@@ -14,7 +14,7 @@ import { cancelOwnOpenMatch } from "@/lib/match-cancel";
 import { isRepeatWeeks, MAX_ACTIVE_SERIES } from "@/lib/recurrence";
 import { fillSeries, type SeriesRow } from "@/lib/series";
 import { defer } from "@/lib/email/booking-emails";
-import { notifyMatchUpdated } from "@/lib/email/match-updates";
+import { notifyMatchUpdated, notifyNewMatches } from "@/lib/email/match-updates";
 
 /** Cancelar un partido propio abierto y sin portero reservado; queda en el historial como cancelado. */
 export async function cancelMatchAction(matchId: string): Promise<{ error: string | null }> {
@@ -277,7 +277,8 @@ export async function createMatchAction(
     return { error: "We couldn't post your match. Please try again." };
   }
 
-  if (series) await fillSeries(supabase, series);
+  const seriesIds = series ? await fillSeries(supabase, series) : [];
+  defer(() => notifyNewMatches([created.id, ...seriesIds]));
 
   redirect(`/matches/${created.id}?posted=1`);
 }

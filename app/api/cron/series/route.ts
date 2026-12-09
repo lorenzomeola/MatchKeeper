@@ -1,4 +1,5 @@
 import { notifyKeeperInvited } from "@/lib/email/marketplace-emails";
+import { notifyNewMatches } from "@/lib/email/match-updates";
 import { fillSeries, inviteRegularKeeper, stopIfStale, type SeriesRow } from "@/lib/series";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -24,7 +25,9 @@ export async function GET(req: Request) {
         summary.stopped++;
         continue;
       }
-      summary.created += (await fillSeries(admin, s)).length;
+      const fresh = await fillSeries(admin, s);
+      summary.created += fresh.length;
+      await notifyNewMatches(fresh, s.regular_keeper_id ? [s.regular_keeper_id] : []);
       const invited = await inviteRegularKeeper(admin, s);
       if (invited.length > 0 && s.regular_keeper_id) {
         summary.invited += invited.length;

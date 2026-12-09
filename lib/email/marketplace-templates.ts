@@ -13,6 +13,7 @@ export type MarketplaceTemplateData = {
   keeper_info_request: { question: string; replyTo: string; profileUrl: string };
   support_unread: { chatUrl: string };
   match_digest_keeper: { count: number; matches: string[]; browseUrl: string; profileUrl: string };
+  match_new_keeper: { count: number; matches: string[]; matchUrl: string; profileUrl: string };
   match_updated_applicant: { pitch: string; when: string; kind: UpdateKind; changes: string[]; matchUrl: string };
   match_cancelled_applicant: { pitch: string; when: string; browseUrl: string };
   match_updated_keeper: { pitch: string; when: string; kind: UpdateKind; changes: string[]; matchUrl: string; profileUrl: string };
@@ -138,6 +139,22 @@ export const MARKETPLACE_BUILDERS: { [K in keyof MarketplaceTemplateData]: Build
       ],
       cta: { label: "See open matches", url: d.browseUrl },
       note: `You get this email on Wednesdays when there are matches you haven't applied to. You can turn it off in your profile: ${d.profileUrl}`,
+    };
+  },
+
+  match_new_keeper: (d) => {
+    const more = d.count - d.matches.length;
+    return {
+      title: d.count === 1 ? "A new match needs a keeper" : "New matches need a keeper",
+      subject: d.count === 1 ? "New match: a team is looking for a keeper" : `${d.count} new matches are looking for a keeper`,
+      paragraphs: [
+        d.count === 1 ? "A team just posted a match in your category:" : "Teams just posted these matches in your category:",
+        { quote: d.matches },
+        ...(more > 0 ? [`And ${more} more on the map.`] : []),
+        "Apply if it suits you. The sooner you apply, the better your chances.",
+      ],
+      cta: { label: d.count === 1 ? "View the match" : "See open matches", url: d.matchUrl },
+      note: `You get this email when a new match is posted. You can turn it off in your profile: ${d.profileUrl}`,
     };
   },
 
