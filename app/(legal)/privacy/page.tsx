@@ -123,10 +123,11 @@ export default function PrivacyPage() {
           about your account, your matches and your bookings. We do not send marketing emails.
         </li>
         <li>
-          Approved goalkeepers also receive a weekly email on Wednesdays listing open matches they
+          Approved goalkeepers also receive an email when a new match is posted in their category, a
+          weekly email on Wednesdays listing open matches they
           haven&apos;t applied to, and occasional messages from the MatchKeeper team about open
-          matches. This is part of the service goalkeepers sign up for. You can turn the weekly email
-          off at any time in your profile.
+          matches. This is part of the service goalkeepers sign up for. You can turn the open match
+          emails off at any time in your profile.
         </li>
         <li>
           Your football category and mobile number: performance of our agreement, to show you the

@@ -4,11 +4,67 @@ import { changeLine, type MatchChange, type UpdateKind } from "@/lib/match-chang
 import { appUrl } from "@/lib/payments/app-url";
 import { sameCategory } from "@/lib/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DIGEST_LIST_MAX, digestLine, pickDigestMatches, type DigestMatch } from "./digest-rules";
 import { queueEmail } from "./outbox";
 
 // Un partido no avisa más de una vez por hora: evita inundar a los porteros si el equipo retoca varias veces.
 const THROTTLE_MS = 60 * 60_000;
 const BATCH = 2;
+
+/**
+ * Partidos recién publicados: cada portero aprobado de la categoría (que no ha desactivado los emails de partidos)
+ * recibe un solo aviso con todos los partidos de la tanda. `excludeKeeperIds` evita duplicar el aviso de invitación.
+ */
+export async function notifyNewMatches(matchIds: string[], excludeKeeperIds: string[] = []) {
+  if (matchIds.length === 0) return;
+  const admin = createAdminClient();
+
+  const { data } = await admin
+    .from("matches")
+    .select("id, created_by, starts_at, ends_at, address, format, category, status")
+    .in("id", matchIds);
+  const matches = ((data ?? []) as (DigestMatch & { category: string | null; status: string })[])
+    .filter((m) => m.status === "open" && Date.parse(m.starts_at) > Date.now())
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  if (matches.length === 0) return;
+
+  const { data: keepers } = await admin
+    .from("profiles")
+    .select("id, category")
+    .eq("role", "goalkeeper")
+    .eq("approved", true)
+    .eq("match_digest", true);
+  const skip = new Set(excludeKeeperIds);
+
+  const base = appUrl();
+  for (let i = 0; i < (keepers ?? []).length; i += BATCH) {
+    await Promise.all(
+      (keepers ?? []).slice(i, i + BATCH).map(async (k) => {
+        if (skip.has(k.id)) return;
+        const picks = pickDigestMatches(
+          matches.filter((m) => sameCategory(m.category, k.category)),
+          k.id,
+          new Set(),
+        );
+        if (picks.length === 0) return;
+        const email = (await admin.auth.admin.getUserById(k.id)).data.user?.email;
+        if (!email) return;
+        await queueEmail({
+          template: "match_new_keeper",
+          toEmail: email,
+          toUserId: k.id,
+          dedupe: `match_new:${picks[0].id}:${k.id}`,
+          data: {
+            count: picks.length,
+            matches: picks.slice(0, DIGEST_LIST_MAX).map(digestLine),
+            matchUrl: picks.length === 1 ? `${base}/matches/${picks[0].id}` : `${base}/map`,
+            profileUrl: `${base}/profile`,
+          },
+        });
+      }),
+    );
+  }
+}
 
 /** Partido cancelado por el equipo: los porteros que tenían candidatura pendiente saben que se cierra. */
 export async function notifyMatchCancelled(matchId: string, keeperIds: string[]) {
