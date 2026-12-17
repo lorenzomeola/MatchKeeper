@@ -63,7 +63,7 @@ export default async function ProfilePage() {
       )}
       <ProfileForm role={role} userId={user.id} initial={valuesFromRow({ ...profile, ...contact }, teamName)} videos={videos} area={area} inShell />
 
-      {role === "goalkeeper" && <DigestToggle initial={profile.match_digest !== false} />}
+      <DigestToggle digest={role === "goalkeeper" ? profile.match_digest !== false : null} reminders={profile.reminder_emails !== false} />
 
       <form action={signOutAction} className="mt-12 border-t border-line pt-6">
         <button

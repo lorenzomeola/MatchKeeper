@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { AudienceTile } from "@/components/app/broadcast-panel";
 import { Sheet } from "@/components/app/sheet";
 import type { UrgentMatchOption } from "@/components/app/support-chat";
 import { useToast } from "@/components/app/toast";
@@ -84,14 +85,7 @@ export function SupportBroadcast({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={recipientCount === 0}
-        className="inline-flex min-h-12 items-center justify-center rounded-[var(--r-md)] bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-[transform,background-color] duration-150 hover:bg-accent-strong active:scale-[0.98] disabled:opacity-50"
-      >
-        Message {audienceLabel}
-      </button>
+      <AudienceTile channel="chat" audience={audience} count={recipientCount} onClick={() => setOpen(true)} />
 
       <Sheet
         open={open}
