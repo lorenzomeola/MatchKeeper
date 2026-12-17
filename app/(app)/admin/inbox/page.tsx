@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/app/avatar";
 import { EmptyState } from "@/components/app/empty-state";
+import { EmailReminder } from "@/components/app/email-reminder";
 import { PageHeader } from "@/components/app/page-header";
 import { SeenMark } from "@/components/app/seen-mark";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -21,11 +22,13 @@ export default async function AdminInboxPage({ searchParams }: { searchParams: P
   const tab = rawTab === "unseen" ? "unseen" : "all";
   const supabase = await createClient();
   const origin = appUrl();
-  const [allRows, open, { count: approved }, { count: players }] = await Promise.all([
+  const [allRows, open, { count: approved }, { count: players }, { count: keepersByEmail }, { count: playersByEmail }] = await Promise.all([
     loadSupportInbox(),
     loadOpenMatchOptions(origin),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "goalkeeper").eq("approved", true),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "player").eq("is_admin", false),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "goalkeeper").eq("approved", true).eq("reminder_emails", true),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "player").eq("is_admin", false).eq("reminder_emails", true),
   ]);
   const unseenCount = allRows.filter((r) => r.seen && !r.seen.seen).length;
   const rows = tab === "unseen" ? allRows.filter((r) => r.seen && !r.seen.seen) : allRows;
@@ -37,14 +40,20 @@ export default async function AdminInboxPage({ searchParams }: { searchParams: P
         title="Inbox"
         description="Your conversations with keepers and players. Every admin shares this inbox, and users see it as the MatchKeeper team."
       />
-      <div className="mb-6 flex flex-wrap gap-3">
-        <SupportBroadcast
-          audience="keeper"
-          recipientCount={approved ?? 0}
-          vars={{ openMatches: openMatchesPhrase(open.count), browseLink: `${origin}/map`, profileLink: `${origin}/profile` }}
-          urgentMatches={open.options}
-        />
-        <SupportBroadcast audience="player" recipientCount={players ?? 0} vars={{}} urgentMatches={[]} />
+      <div className="mb-6 grid gap-3">
+        <div className="flex flex-wrap gap-3">
+          <SupportBroadcast
+            audience="keeper"
+            recipientCount={approved ?? 0}
+            vars={{ openMatches: openMatchesPhrase(open.count), browseLink: `${origin}/map`, profileLink: `${origin}/profile` }}
+            urgentMatches={open.options}
+          />
+          <SupportBroadcast audience="player" recipientCount={players ?? 0} vars={{}} urgentMatches={[]} />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <EmailReminder audience="player" recipientCount={playersByEmail ?? 0} />
+          <EmailReminder audience="keeper" recipientCount={keepersByEmail ?? 0} />
+        </div>
       </div>
 
       {allRows.length > 0 && (

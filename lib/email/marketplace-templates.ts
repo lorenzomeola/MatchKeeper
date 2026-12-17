@@ -20,6 +20,7 @@ export type MarketplaceTemplateData = {
   keeper_invited: { teamName: string; pitch: string; dates: string[]; rate: string; matchUrl: string };
   invite_accepted_team: { keeperName: string; pitch: string; when: string; rate: string; matchUrl: string };
   invite_declined_team: { keeperName: string; pitch: string; when: string; matchUrl: string };
+  reminder: { subject: string; body: string; ctaLabel: string; ctaUrl: string; profileUrl: string };
 };
 
 type Ctx = { siteUrl: string };
@@ -227,5 +228,16 @@ export const MARKETPLACE_BUILDERS: { [K in keyof MarketplaceTemplateData]: Build
       "Your match is still open, so other keepers nearby can apply.",
     ],
     cta: { label: "View the match", url: d.matchUrl },
+  }),
+
+  // Texto escrito por el admin: cada línea es un párrafo.
+  reminder: (d) => ({
+    title: d.subject,
+    paragraphs: d.body
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean),
+    cta: { label: d.ctaLabel, url: d.ctaUrl },
+    note: `You get the occasional reminder from the MatchKeeper team. You can turn these off in your profile: ${d.profileUrl}`,
   }),
 };

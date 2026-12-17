@@ -91,6 +91,8 @@ export const profiles = pgTable("profiles", {
   isAdmin: boolean("is_admin").notNull().default(false),
   // porteros: recibir el resumen semanal de partidos abiertos (db/support-chat.sql).
   matchDigest: boolean("match_digest").notNull().default(true),
+  // recibir los recordatorios por email que manda el admin (db/reminder-emails.sql).
+  reminderEmails: boolean("reminder_emails").notNull().default(true),
   // porteros: última vez que abrieron Explore; lo publicado después enciende el punto (db/seen-notifications.sql).
   exploreSeenAt: timestamp("explore_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })

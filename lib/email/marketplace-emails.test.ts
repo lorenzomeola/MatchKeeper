@@ -25,6 +25,7 @@ const SAMPLES: MarketplaceTemplateData = {
   keeper_invited: { teamName: "Real Letis", pitch: "Haggerston Park", dates: ["Monday 14 December, 19:00 to 20:30", "Monday 21 December, 19:00 to 20:30"], rate: "£30", matchUrl: url },
   invite_accepted_team: { keeperName: "Sam", pitch: "Haggerston Park", when: "Monday 14 December, 19:00 to 20:30", rate: "£30", matchUrl: url },
   invite_declined_team: { keeperName: "Sam", pitch: "Haggerston Park", when: "Monday 14 December, 19:00 to 20:30", matchUrl: url },
+  reminder: { subject: "Need a keeper this week?", body: "Hi Sam,\n\nPost your match and keepers nearby will apply.", ctaLabel: "Post a match", ctaUrl: url, profileUrl: "https://app.test/profile" },
 };
 
 test("el aviso de partido editado cambia segun el caso", () => {
@@ -54,7 +55,7 @@ test("lo que escribe un usuario se escapa en el HTML", () => {
   const poisoned = Object.entries(SAMPLES).map(([name, data]) => [
     name,
     Object.fromEntries(
-      Object.entries(data).map(([k, v]) => [k, ["keeperName", "teamName", "senderName", "pitch", "comment", "question"].includes(k) ? evil : v]),
+      Object.entries(data).map(([k, v]) => [k, ["keeperName", "teamName", "senderName", "pitch", "comment", "question", "subject", "body"].includes(k) ? evil : v]),
     ),
   ]);
   for (const [name, data] of poisoned) {
@@ -111,6 +112,13 @@ test("las demas plantillas no llevan reply-to", () => {
 test("claves de los avisos del chat con MatchKeeper", () => {
   assert.equal(supportKey("k1"), "support_unread:k1:");
   assert.equal(adminSupportKey("k1"), "admin:support_reply:k1:");
+});
+
+test("recordatorio del admin: asunto, un parrafo por linea y como darse de baja", () => {
+  const r = renderEmail("reminder", SAMPLES.reminder, ctx);
+  assert.equal(r.subject, "Need a keeper this week?");
+  assert.ok(r.html.includes(">Hi Sam,</p>") && r.html.includes(">Post your match and keepers nearby will apply.</p>"));
+  assert.ok(r.text.includes("turn these off in your profile: https://app.test/profile"));
 });
 
 test("resumen semanal: lista, resto y como darse de baja", () => {
