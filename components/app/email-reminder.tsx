@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { AudienceTile } from "@/components/app/broadcast-panel";
 import { Sheet } from "@/components/app/sheet";
 import { useToast } from "@/components/app/toast";
 import { emailReminderAction } from "@/lib/actions/support";
@@ -82,14 +83,7 @@ export function EmailReminder({ audience, recipientCount }: { audience: Audience
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={recipientCount === 0}
-        className={`${button} border !border-accent text-accent-strong hover:bg-surface`}
-      >
-        Email {audienceLabel}
-      </button>
+      <AudienceTile channel="email" audience={audience} count={recipientCount} onClick={() => setOpen(true)} />
 
       <Sheet
         open={open}
@@ -164,7 +158,7 @@ export function EmailReminder({ audience, recipientCount }: { audience: Audience
               type="button"
               onClick={() => send(true)}
               disabled={!ready || pending}
-              className={`${button} border border-line-strong font-medium text-fg-2 hover:text-fg`}
+              className={`${button} border !border-line-strong font-medium text-fg-2 hover:text-fg`}
             >
               {pending ? "Sending…" : "Send a test to me"}
             </button>

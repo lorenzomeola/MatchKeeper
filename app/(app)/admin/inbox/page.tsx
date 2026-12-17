@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/app/avatar";
+import { BroadcastPanel } from "@/components/app/broadcast-panel";
 import { EmptyState } from "@/components/app/empty-state";
 import { EmailReminder } from "@/components/app/email-reminder";
 import { PageHeader } from "@/components/app/page-header";
@@ -40,21 +41,25 @@ export default async function AdminInboxPage({ searchParams }: { searchParams: P
         title="Inbox"
         description="Your conversations with keepers and players. Every admin shares this inbox, and users see it as the MatchKeeper team."
       />
-      <div className="mb-6 grid gap-3">
-        <div className="flex flex-wrap gap-3">
-          <SupportBroadcast
-            audience="keeper"
-            recipientCount={approved ?? 0}
-            vars={{ openMatches: openMatchesPhrase(open.count), browseLink: `${origin}/map`, profileLink: `${origin}/profile` }}
-            urgentMatches={open.options}
-          />
-          <SupportBroadcast audience="player" recipientCount={players ?? 0} vars={{}} urgentMatches={[]} />
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <EmailReminder audience="player" recipientCount={playersByEmail ?? 0} />
-          <EmailReminder audience="keeper" recipientCount={keepersByEmail ?? 0} />
-        </div>
-      </div>
+      <BroadcastPanel
+        chat={
+          <>
+            <SupportBroadcast
+              audience="keeper"
+              recipientCount={approved ?? 0}
+              vars={{ openMatches: openMatchesPhrase(open.count), browseLink: `${origin}/map`, profileLink: `${origin}/profile` }}
+              urgentMatches={open.options}
+            />
+            <SupportBroadcast audience="player" recipientCount={players ?? 0} vars={{}} urgentMatches={[]} />
+          </>
+        }
+        email={
+          <>
+            <EmailReminder audience="keeper" recipientCount={keepersByEmail ?? 0} />
+            <EmailReminder audience="player" recipientCount={playersByEmail ?? 0} />
+          </>
+        }
+      />
 
       {allRows.length > 0 && (
         <Tabs
